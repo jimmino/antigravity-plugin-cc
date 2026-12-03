@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-03
+
+### Changed
+- **`deep` works on every plan.** Since 2026-11-30 the free plan and Google
+  AI Plus offer Gemini 4 Hydrogen alone, so `deep` found no Carbon, Neon,
+  Argon or Pro there and failed. It now ends its chain with Hydrogen XHigh,
+  or Hydrogen High where there is no XHigh. An alias spec entry may carry
+  its own effort (`hydrogen:xhigh`).
+- **Plan notes follow Antigravity's current line-up.** Gemini 4 Argon,
+  Gemini 3.8 Flash and GPT-OSS left the consumer plans on 2026-11-30 and
+  remain on Enterprise plans only. Free and Google AI Plus: Hydrogen.
+  Google AI Pro trial: Hydrogen, with Neon and Carbon on eligible devices.
+  Paid Google AI Pro and Ultra: Hydrogen, Neon, Carbon, Orchestrator, Claude
+  Opus and Sonnet. The README has a table of what each tier resolves to on
+  each plan; `/agy-bridge:models` labels the aliases to match.
+
 ## [0.12.1] - 2026-11-27
 
 ### Fixed

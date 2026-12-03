@@ -15,8 +15,9 @@ This plugin works in **Claude Code only**. It runs a Bash wrapper and the
 
 - The Antigravity CLI (`agy`), installed and signed in. `/agy-bridge:setup` checks
   both and can install `agy` for you.
-- A Google account that `agy` accepts (Google AI Pro or Ultra, Code Assist,
-  or an enterprise GCP project).
+- A Google account that `agy` accepts (free, Google AI Plus, Pro or Ultra,
+  Code Assist, or an enterprise GCP project). Free and AI Plus offer only
+  Gemini 4 Hydrogen, which every tier alias falls back to.
 - Bash and git on `PATH`: macOS, Linux, WSL, or Windows with Git Bash.
 
 ## Commands

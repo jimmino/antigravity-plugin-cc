@@ -302,7 +302,7 @@ t_alias_argon_follows_the_catalogue() {
 }
 
 t_alias_argon_absent_on_plans_without_it() {
-  # Argon is Ultra-only in Antigravity; the current fixture has none.
+  # Argon is on Enterprise plans only since 2026-11-30; the fixture has none.
   run_wrapper ask --model argon "hi"
   assert_eq 64 "$RC" "argon on a plan without it is a usage error"
   assert_contains "$ERR" "matches no model in the current catalogue" "the error says why"
@@ -341,7 +341,7 @@ t_tiers_move_to_hydrogen_and_carbon() {
 }
 
 t_tiers_fall_back_by_plan() {
-  # AI Pro: Hydrogen and Argon, no Carbon.
+  # An Enterprise-style catalogue: Hydrogen and Argon, no Carbon.
   use_catalog 'gemini-4-argon-high|Gemini 4 Argon (High)' \
               'gemini-4-argon-low|Gemini 4 Argon (Low)' \
               'gemini-4-hydrogen-high|Gemini 4 Hydrogen (High)' \
@@ -351,7 +351,7 @@ t_tiers_fall_back_by_plan() {
   argv_has "gemini-4-argon-high" || fail_msg "deep without Carbon => Argon; argv: $(argv_log | tr '\n' ' ')"
   run_wrapper ask --model balanced "hi"
   argv_has "gemini-4-hydrogen-high" || fail_msg "balanced => Hydrogen on AI Pro; argv: $(argv_log | tr '\n' ' ')"
-  # Free plan: Flash only. The default fixture's Flash/Pro tests cover Pro.
+  # Flash only (an Enterprise plan without Gemini 4). The default fixture's Flash/Pro tests cover Pro.
   use_catalog 'gemini-3.8-flash-high|Gemini 3.8 Flash (High)' \
               'gemini-3.8-flash-low|Gemini 3.8 Flash (Low)'
   run_wrapper ask --model fast "hi"
@@ -359,6 +359,68 @@ t_tiers_fall_back_by_plan() {
   run_wrapper ask --model deep "hi"
   assert_eq 64 "$RC" "deep with no deep family at all is a usage error"
   assert_contains "$ERR" "matches no model in the current catalogue" "the error says why"
+}
+
+# The consumer plans since Argon and Flash left Antigravity (2026-11-30).
+# Free and Google AI Plus (and a Pro trial on most devices) offer Hydrogen
+# alone; paid Pro and Ultra add Neon, Carbon, the Orchestrators and Claude.
+use_free_plan_catalog() {
+  use_catalog 'gemini-4-hydrogen-high|Gemini 4 Hydrogen (High)' \
+              'gemini-4-hydrogen-xhigh|Gemini 4 Hydrogen (XHigh)' \
+              'gemini-4-hydrogen-medium|Gemini 4 Hydrogen (Medium)' \
+              'gemini-4-hydrogen-low|Gemini 4 Hydrogen (Low)'
+}
+
+use_paid_pro_catalog() {
+  use_catalog 'gemini-4-neon-high|Gemini 4 Neon (High)' \
+              'gemini-4-neon-xhigh|Gemini 4 Neon (XHigh)' \
+              'gemini-4-neon-medium|Gemini 4 Neon (Medium)' \
+              'gemini-4-neon-low|Gemini 4 Neon (Low)' \
+              'gemini-4-carbon-medium|Gemini 4 Carbon (Medium)' \
+              'gemini-4-carbon-high|Gemini 4 Carbon (High)' \
+              'gemini-4-carbon-low|Gemini 4 Carbon (Low)' \
+              'gemini-4-hydrogen-high|Gemini 4 Hydrogen (High)' \
+              'gemini-4-hydrogen-xhigh|Gemini 4 Hydrogen (XHigh)' \
+              'gemini-4-hydrogen-medium|Gemini 4 Hydrogen (Medium)' \
+              'gemini-4-hydrogen-low|Gemini 4 Hydrogen (Low)' \
+              'gemini-pro-orchestrator-neon|Orchestrator (Neon)' \
+              'gemini-pro-orchestrator|Orchestrator (Carbon)' \
+              'gemini-pro-orchestrator-argon|Orchestrator (Argon)' \
+              'claude-opus-9-1-low|Claude Opus 9.1 (Low)' \
+              'claude-opus-9-1-high|Claude Opus 9.1 (High)' \
+              'claude-sonnet-9-1-low|Claude Sonnet 9.1 (Low)' \
+              'claude-sonnet-9-1-high|Claude Sonnet 9.1 (High)'
+}
+
+t_tiers_on_free_and_plus_plans() {
+  use_free_plan_catalog
+  run_wrapper ask --model fast "hi"
+  argv_has "gemini-4-hydrogen-low" || fail_msg "fast => Hydrogen Low; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model balanced "hi"
+  argv_has "gemini-4-hydrogen-high" || fail_msg "balanced => Hydrogen High; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-4-hydrogen-xhigh" || fail_msg "deep with no deep family => Hydrogen XHigh; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model gemini "hi"
+  argv_has "gemini-4-hydrogen-xhigh" || fail_msg "gemini => Hydrogen's top level; argv: $(argv_log | tr '\n' ' ')"
+}
+
+t_tiers_deep_takes_hydrogen_high_without_xhigh() {
+  use_catalog 'gemini-4-hydrogen-high|Gemini 4 Hydrogen (High)' \
+              'gemini-4-hydrogen-low|Gemini 4 Hydrogen (Low)'
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-4-hydrogen-high" || fail_msg "deep without XHigh => Hydrogen High; argv: $(argv_log | tr '\n' ' ')"
+}
+
+t_tiers_on_paid_pro_and_ultra_plans() {
+  use_paid_pro_catalog
+  run_wrapper ask --model fast "hi"
+  argv_has "gemini-4-hydrogen-low" || fail_msg "fast => Hydrogen Low; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model balanced "hi"
+  argv_has "gemini-4-hydrogen-high" || fail_msg "balanced => Hydrogen High; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-4-carbon-high" || fail_msg "deep => Carbon High; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model argon "hi"
+  assert_eq 64 "$RC" "argon is gone from consumer plans, Orchestrator (Argon) is not Argon"
 }
 
 t_tiers_deep_falls_back_to_neon() {
