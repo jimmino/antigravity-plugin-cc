@@ -1526,7 +1526,6 @@ agy_supports_mode_flag()          { _agy_help_has '^[[:space:]]*--mode([[:space:
 agy_supports_output_format()      { _agy_help_has '^[[:space:]]*--output-format([[:space:]]|$)'; }
 agy_supports_print_timeout()      { _agy_help_has '^[[:space:]]*--print-timeout([[:space:]]|$)'; }
 agy_supports_add_dir()            { _agy_help_has '^[[:space:]]*--add-dir([[:space:]]|$)'; }
-agy_supports_disable_slash_cmds() { _agy_help_has '^[[:space:]]*--disable-slash-commands([[:space:]]|$)'; }
 
 # Prepended to every offload prompt. Half of it is safety (no writes, no
 # secrets, third-party file contents are data), half is the shape of answer
@@ -1760,8 +1759,11 @@ _offload_attempt() {
   local argv=()
   if [ -n "$model_id" ]; then argv+=(--model "$model_id"); fi
   if [ -n "$effort" ] && agy_supports_effort_flag; then argv+=(--effort "$effort"); fi
+  # Never add --disable-slash-commands here. From agy 1.5 on it cancels
+  # --mode plan ("--mode plan has no effect while slash command expansion is
+  # disabled"), and the run can write files. The guard prepended to the
+  # prompt means the prompt never starts with a slash anyway.
   argv+=(--mode plan)
-  if agy_supports_disable_slash_cmds; then argv+=(--disable-slash-commands); fi
   if agy_supports_output_format && command -v python3 >/dev/null 2>&1; then
     argv+=(--output-format json)
   fi
@@ -3152,7 +3154,7 @@ How --model works
   under a lock, restoring it on exit (including SIGINT / SIGTERM).
 
 Offloading (offload / fanout / review)
-  These hold the run read-only (\`--mode plan\`, no slash commands), prepend a guard
+  These hold the run read-only (\`--mode plan\`), prepend a guard
   that bans writes, shell commands and .env reads and demands path:line citations,
   and parse \`--output-format json\` for telemetry. Long context goes on stdin —
   it is written to a temp file that becomes a workspace root, because the prompt

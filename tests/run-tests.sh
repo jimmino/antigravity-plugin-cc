@@ -1192,7 +1192,9 @@ t_offload_runs_read_only() {
   assert_eq 0 "$RC" "offload should succeed"
   argv_has "--mode"  || fail_msg "offload must pass --mode"
   argv_has "plan"    || fail_msg "offload must run agy in plan mode"
-  argv_has "--disable-slash-commands" || fail_msg "offload must disable slash commands"
+  # agy 1.5+ drops plan mode when slash commands are disabled, so the flag
+  # must never ride along with --mode plan.
+  ! argv_has "--disable-slash-commands" || fail_msg "offload must not pass --disable-slash-commands: it cancels --mode plan"
   argv_has "--output-format" || fail_msg "offload must ask for structured output"
 }
 

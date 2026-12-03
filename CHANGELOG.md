@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Security:** `/agy-bridge:offload`, `/agy-bridge:fanout`,
+  `/agy-bridge:review` and `/agy-bridge:second-opinion --via agy` are
+  read-only again on agy 1.5. The wrapper passed `--disable-slash-commands`
+  along with `--mode plan`, and agy 1.5.23 ignores plan mode when slash
+  commands are disabled ("--mode plan has no effect while slash command
+  expansion is disabled"). A live probe with both flags wrote a file. The
+  wrapper now passes `--mode plan` alone, and the test requires the flag's
+  absence.
+
 ## [0.13.0] - 2026-12-03
 
 ### Changed
