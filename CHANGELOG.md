@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-03
+
 ### Fixed
 - **Security:** `/agy-bridge:offload`, `/agy-bridge:fanout`,
   `/agy-bridge:review` and `/agy-bridge:second-opinion --via agy` are
