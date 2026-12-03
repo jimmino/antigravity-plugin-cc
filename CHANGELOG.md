@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-03
+
 ### Fixed
 - `/agy-bridge:fanout` showed every failed job as "exit unknown". The job's
   subshell inherited `set -e` and stopped before it wrote the exit code. The
