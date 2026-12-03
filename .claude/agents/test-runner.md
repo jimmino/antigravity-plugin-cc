@@ -1,6 +1,6 @@
 ---
 name: test-runner
-description: Runs this repository's hermetic test suite (tests/run-tests.sh) and reports pass/fail, with each failing assertion and the code it points at. Use it to check a change mid-task, before committing or pushing, or when the user asks to run the tests. On Windows it runs the suite through WSL (about 40 s instead of about 7 min under Git Bash). Read-only. A Stop hook already runs the same suite at the end of every turn that changed plugins/agy/scripts or tests/.
+description: Runs this repository's hermetic test suite (tests/run-tests.sh) and reports pass/fail, with each failing assertion and the code it points at. Use it to check a change mid-task, before committing or pushing, or when the user asks to run the tests. On Windows it runs the suite through WSL (about 40 s instead of about 7 min under Git Bash). Read-only. A Stop hook already runs the same suite at the end of every turn that changed plugins/agy or tests/.
 tools: Bash, Read, Grep, Glob
 model: haiku
 ---

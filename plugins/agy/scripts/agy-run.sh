@@ -1460,6 +1460,7 @@ cmd_stats() {
   case "$days" in
     ''|*[!0-9]*) echo "error: --days takes a whole number" >&2; exit 64 ;;
   esac
+  days=$(( 10#$days ))   # "080" would otherwise read as octal
   if [ "${AGY_LEDGER:-1}" = "0" ]; then
     echo "The usage ledger is off (AGY_LEDGER=0)."
     return 0
@@ -1901,6 +1902,7 @@ cmd_offload() {
   case "$budget" in
     ''|*[!0-9]*) echo "error: --budget takes whole seconds (e.g. --budget 540)" >&2; exit 64 ;;
   esac
+  budget=$(( 10#$budget ))   # "080" would otherwise read as octal
   if [ "$budget" -lt 60 ]; then
     echo "error: --budget must be at least 60 seconds" >&2
     exit 64
@@ -2119,7 +2121,9 @@ ${prompt}"
     fi
 
     local why
-    why="$(tr '\n' ' ' < "$errfile" 2>/dev/null | head -c 400)"
+    # head stops reading after 400 bytes; on stderr past a pipe buffer tr then
+    # dies of SIGPIPE, and pipefail plus set -e would end the run right here.
+    why="$(tr '\n' ' ' < "$errfile" 2>/dev/null | head -c 400 || true)"
     if [ -z "$why" ]; then
       if [ "$parsed" = "0" ]; then
         why="unparseable output: $(head -c 200 "$outfile" 2>/dev/null | tr '\n' ' ')"
@@ -2196,7 +2200,12 @@ except Exception as exc:
 # Windows paths in hand-written JSON are nearly always under-escaped. Escape any
 # backslash that does not already start a valid JSON escape, so "C:\Data\App"
 # parses as well as "C:\\Data\\App".
-raw = re.sub(r'\\(?!["\\/bfnrtu])', r'\\\\', raw)
+# Each match is a whole backslash pair, so "C:\\Data" (already escaped) stays
+# as it is: a lookahead that saw one backslash at a time doubled its second half.
+raw = re.sub(r'\\(.?)',
+             lambda m: m.group(0) if m.group(1) and m.group(1) in '"\\/bfnrtu'
+             else '\\\\' + m.group(1),
+             raw, flags=re.S)
 try:
     jobs = json.loads(raw)
 except Exception as exc:
@@ -2291,6 +2300,7 @@ cmd_fanout() {
   case "$throttle" in
     ''|*[!0-9]*) echo "error: --throttle takes a whole number" >&2; exit 64 ;;
   esac
+  throttle=$(( 10#$throttle ))   # "080" would otherwise read as octal
   if [ "$throttle" -lt 1 ]; then throttle=1; fi
 
   if [ -n "$jobs_file" ] && [ ! -f "$jobs_file" ]; then
@@ -2358,15 +2368,19 @@ cmd_fanout() {
     local body
     body="$(cat "$jprompt")"
     # `--` so a prompt that starts with a dash is not parsed as an offload flag.
-    ( bash "$self" "${args[@]}" -- "$body" >"$o" 2>"$e"; printf '%s' "$?" >"$r" ) &
+    # The subshell inherits set -e: a bare failing command would end it before
+    # the exit code is written, and the job would show as "exit unknown".
+    ( jrc=0; bash "$self" "${args[@]}" -- "$body" >"$o" 2>"$e" || jrc=$?
+      printf '%s' "$jrc" >"$r" ) &
   done <<<"$(printf '%s' "$rows" | tr -d '\r')"
 
   wait
 
-  local idx=0
+  local idx=0 failed=0
   while [ "$idx" -lt "$n" ]; do
     local lbl="${labels[$idx]}" mdl="${models[$idx]}" out="${outs[$idx]}" err="${errs[$idx]}" rcf="${rcs[$idx]}"
     local code; code="$(cat "$rcf" 2>/dev/null || echo unknown)"
+    [ "$code" = "0" ] || failed=$(( failed + 1 ))
     printf '## %s  [%s]\n' "$lbl" "$mdl"
     if [ -s "$out" ]; then cat "$out"; else printf '(no answer — exit %s)\n' "$code"; fi
     printf '\n'
@@ -2377,6 +2391,10 @@ cmd_fanout() {
   done
 
   rm -rf "$spool" 2>/dev/null || true
+  if [ "$failed" -gt 0 ]; then
+    printf '[fanout] %s jobs, throttle %s, %s failed\n' "$n" "$throttle" "$failed" >&2
+    return 1
+  fi
   printf '[fanout] %s jobs, throttle %s\n' "$n" "$throttle" >&2
   return 0
 }
@@ -2516,7 +2534,7 @@ _claude_run() {
   if [ -z "${answer//[[:space:]]/}" ]; then answer=""; fi
 
   if [ "$is_error" = "1" ] || [ -z "$answer" ]; then
-    local why; why="$(tr '\n' ' ' < "$errfile" 2>/dev/null | head -c 400)"
+    local why; why="$(tr '\n' ' ' < "$errfile" 2>/dev/null | head -c 400 || true)"
     if [ -z "$why" ]; then why="${answer:-no output}"; fi
     echo "[wrapper] $label failed after ${secs}s: $why" >&2
     _ledger_add claude "$label" "$model/$effort" "$secs" "$tin" "$tout" failed "$cost"
@@ -2601,6 +2619,7 @@ cmd_second_opinion() {
   case "$tmo" in
     ''|*[!0-9]*) echo "error: --timeout takes whole seconds" >&2; exit 64 ;;
   esac
+  tmo=$(( 10#$tmo ))   # "080" would otherwise read as octal
   if [ -z "$via" ]; then via="$(second_opinion_via_default)"; fi
   via="$(_lower "$via")"
   case "$via" in
@@ -2763,6 +2782,7 @@ cmd_ask_claude() {
   case "$tmo" in
     ''|*[!0-9]*) echo "error: --timeout takes whole seconds" >&2; exit 64 ;;
   esac
+  tmo=$(( 10#$tmo ))   # "080" would otherwise read as octal
 
   local claude_bin
   if ! claude_bin="$(command -v claude 2>/dev/null)"; then

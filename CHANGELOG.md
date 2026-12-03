@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-03
+
+### Fixed
+- `/agy-bridge:fanout` showed every failed job as "exit unknown". The job's
+  subshell inherited `set -e` and stopped before it wrote the exit code. The
+  real code is now shown, and fanout exits 1 when any job fails (it always
+  exited 0 before).
+- A fanout jobs file with correctly doubled backslashes (`"C:\\Data\\App"`,
+  the form the mis-escape error recommends) failed to parse. The backslash
+  repair looked at one backslash at a time and doubled the second half of a
+  valid `\\`. It now matches whole escape pairs.
+- An offload or a Claude run whose stderr went past a pipe buffer (about
+  64 KB) ended silently with exit 141 before the fallback chain or the ledger
+  ran. `tr | head -c 400` got SIGPIPE under `pipefail`.
+- `--budget`, `--throttle`, `--timeout` and `--days` with a leading zero
+  (`080`) crashed with "value too great for base". They are read as base 10.
+- Three tier tests (Free and AI Plus, Hydrogen High without XHigh, paid Pro
+  and Ultra) were defined but never registered, so they never ran. They run
+  now, and pass.
+- The test gate hook watched only `plugins/agy/scripts` and `tests`. The
+  suite also reads the commands' and agents' frontmatter, so it now watches
+  all of `plugins/agy`.
+
 ## [0.13.1] - 2026-12-03
 
 ### Fixed
