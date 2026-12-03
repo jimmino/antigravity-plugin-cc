@@ -34,7 +34,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # Everything tests/run-tests.sh reads. Changes anywhere else cannot change
 # its result, so they do not trigger a run.
-WATCHED = ("plugins/agy/scripts", "tests")
+# The suite reads the commands' and agents' frontmatter and registers the whole
+# plugin directory, so all of plugins/agy is watched, not only scripts/.
+WATCHED = ("plugins/agy", "tests")
 
 SUITE_TIMEOUT = 240           # seconds; a normal WSL run takes about 40
 MAX_BLOCKS = 3                # automatic fix rounds per user prompt

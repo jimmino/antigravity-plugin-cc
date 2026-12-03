@@ -1317,6 +1317,25 @@ t_offload_does_not_retry_other_failures() {
   if argv_has "gemini-3.8-flash-medium"; then fail_msg "no fallback should be attempted"; fi
 }
 
+t_offload_survives_stderr_past_a_pipe_buffer() {
+  # 100 KB of stderr: head -c 400 closes the pipe early and tr gets SIGPIPE,
+  # which under pipefail used to end the run with 141 before the fallback.
+  local pad; pad="$(printf '%*s' 100000 '' | tr ' ' x)"
+  export FAKE_AGY_FAIL_MODELS="gemini-3.8-flash-high" FAKE_AGY_RESPONSE="from the fallback"
+  export FAKE_AGY_FAIL_MESSAGE="error: 503 UNAVAILABLE: no capacity $pad"
+  export FAKE_AGY_ARGV_APPEND=1
+  run_wrapper offload --dir "$SANDBOX" "q"
+  assert_eq 0 "$RC" "a long error must not kill the run"
+  assert_contains "$OUT" "from the fallback" "the fallback still runs"
+}
+
+t_offload_budget_with_a_leading_zero() {
+  export FAKE_AGY_RESPONSE="ok"
+  run_wrapper offload --budget 080 --dir "$SANDBOX" "q"
+  assert_eq 0 "$RC" "--budget 080 is 80 seconds, not a bad octal number"
+  assert_not_contains "$ERR" "value too great for base" "no arithmetic error"
+}
+
 t_offload_puts_stdin_in_a_context_file() {
   export FAKE_AGY_RESPONSE="ok"
   run_wrapper_stdin "THE-DIFF-BODY" offload --dir "$SANDBOX" --stdin "q"
@@ -1437,6 +1456,25 @@ t_fanout_explains_a_misescaped_windows_path() {
 t_fanout_requires_work() {
   run_wrapper fanout --dir "$SANDBOX"
   assert_eq 64 "$RC" "fanout with no jobs is a usage error"
+}
+
+t_fanout_reports_a_failed_job() {
+  export FAKE_AGY_EMPTY=1 FAKE_AGY_STDERR="fatal: the prompt was malformed"
+  run_wrapper fanout --dir "$SANDBOX" --prompt "q one" --prompt "q two"
+  assert_eq 1 "$RC" "fanout fails when a job fails"
+  assert_contains "$OUT" "(no answer — exit 1)" "the job's own exit code is shown"
+  assert_not_contains "$OUT" "exit unknown" "set -e must not swallow the exit code"
+  assert_contains "$ERR" "2 failed" "the summary counts the failures"
+}
+
+t_fanout_accepts_doubled_backslashes() {
+  # Valid JSON, written the way the mis-escape error tells people to write it.
+  printf '[{"label":"x","dir":"%s","prompt":"look in C:\\\\Data\\\\App"}]\n' "$SANDBOX" > "$SANDBOX/ok.json"
+  export FAKE_AGY_RESPONSE="an answer"
+  run_wrapper fanout --jobs "$SANDBOX/ok.json"
+  assert_eq 0 "$RC" "correctly escaped JSON must parse"
+  assert_not_contains "$ERR" "not valid JSON" "the backslash repair must leave valid escapes alone"
+  argv_contains 'look in C:\Data\App' || fail_msg "the path must reach agy with single backslashes"
 }
 
 # -------------------------------------------------------------- review ----
@@ -2547,6 +2585,9 @@ it "tiers: fast/balanced on Hydrogen, deep on Carbon"   t_tiers_move_to_hydrogen
 it "tiers: fall back to Argon, Flash by plan"           t_tiers_fall_back_by_plan
 it "tiers: a preview-only family passes to the next"    t_tiers_skip_a_preview_only_family
 it "tiers: deep falls back to Neon without Carbon"      t_tiers_deep_falls_back_to_neon
+it "tiers: Free and AI Plus plans stay on Hydrogen"     t_tiers_on_free_and_plus_plans
+it "tiers: deep takes Hydrogen High without XHigh"      t_tiers_deep_takes_hydrogen_high_without_xhigh
+it "tiers: paid Pro and Ultra plans reach Carbon"       t_tiers_on_paid_pro_and_ultra_plans
 it "alias: neon effort variants"                        t_alias_neon
 it "alias: family aliases skip Orchestrator entries"    t_aliases_skip_orchestrator_entries
 it "alias: hydrogen and carbon effort variants"         t_alias_hydrogen_and_carbon
@@ -2656,6 +2697,8 @@ it "offload: marks a partial answer after a URL denial"    t_offload_marks_a_par
 it "offload: explains an auto-denied URL fetch"            t_offload_explains_an_auto_denied_url_fetch
 it "offload: names both denied tools"                      t_offload_names_both_denied_tools
 it "offload: falls back on a capacity failure"             t_offload_falls_back_on_a_capacity_failure
+it "offload: survives stderr past a pipe buffer"          t_offload_survives_stderr_past_a_pipe_buffer
+it "offload: --budget with a leading zero"                t_offload_budget_with_a_leading_zero
 it "offload: does not retry other failures"                t_offload_does_not_retry_other_failures
 it "offload: stdin becomes a context file"                 t_offload_puts_stdin_in_a_context_file
 it "offload: ignores stdin without --stdin"                t_offload_ignores_stdin_without_the_flag
@@ -2670,6 +2713,8 @@ it "fanout: reads a jobs file"                             t_fanout_reads_a_jobs
 it "fanout: forwards per-job addDir"                    t_fanout_forwards_per_job_add_dirs
 it "fanout: explains a mis-escaped Windows path"           t_fanout_explains_a_misescaped_windows_path
 it "fanout: requires work"                                 t_fanout_requires_work
+it "fanout: reports a failed job's exit code"             t_fanout_reports_a_failed_job
+it "fanout: accepts correctly doubled backslashes"        t_fanout_accepts_doubled_backslashes
 
 printf '\n%s\n' "second opinion"
 it "second-opinion: runs claude read-only"                 t_second_opinion_runs_claude_read_only
