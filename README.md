@@ -211,8 +211,8 @@ viewer, not a search tool, so it reads more to find the same thing.
 ### Run Claude on the Google plan
 
 Paid Google AI Pro and Ultra plans let `agy` run Claude models (Opus and
-Sonnet, in Low, Medium and High variants). A Google AI Pro trial and the free
-plan get none once Claude 4.6 is withdrawn. The `claude` profile points the plugin's work at
+Sonnet, in Low, Medium and High variants). The free plan, Google AI Plus and
+a Google AI Pro trial get none. The `claude` profile points the plugin's work at
 them, so it spends the Google plan's quota instead of your Claude
 subscription:
 
@@ -222,7 +222,7 @@ subscription:
 
 | Command | `gemini` profile (default) | `claude` profile |
 |---|---|---|
-| `/agy-bridge:offload`, `/agy-bridge:fanout` | `balanced` (Hydrogen, else Flash) | `sonnet` inside `agy` |
+| `/agy-bridge:offload`, `/agy-bridge:fanout` | `balanced` (Hydrogen High) | `sonnet` inside `agy` |
 | `/agy-bridge:review` | `balanced` | `opus` inside `agy` |
 | `/agy-bridge:ask`, `/agy-bridge:delegate` | `agy`'s own default | `sonnet` inside `agy` |
 | `/agy-bridge:research` | `agy`'s own default | `opus` inside `agy` |
@@ -348,12 +348,22 @@ The three tier aliases are the ones worth learning:
 - `balanced` — newest Hydrogen at high effort. The workhorse.
 - `deep` — newest Carbon at high effort. Bounded, careful reads.
 
-Each tier falls back to an older family when your plan lacks the new one:
-`fast` and `balanced` use Flash where there is no Hydrogen (the free plan),
-and `deep` tries Carbon, then Neon, then Argon, then Pro. Antigravity offers
-Hydrogen, Neon and Carbon on paid Google AI Pro and Ultra plans. Argon leaves
-Antigravity on 2026-11-30, along with Gemini 3.8 Flash; the fallbacks skip a
-family the catalogue no longer lists.
+Each tier lands on the best model your plan offers. Since 2026-11-30, when
+Gemini 4 Argon, Gemini 3.8 Flash and GPT-OSS left Antigravity's consumer
+plans, that means:
+
+| Plan | Models in `agy` | `fast` | `balanced` | `deep` | `claude` profile |
+|---|---|---|---|---|---|
+| Free, Google AI Plus | Hydrogen | Hydrogen Low | Hydrogen High | Hydrogen XHigh | Hydrogen (no Claude) |
+| Google AI Pro trial | Hydrogen; Neon and Carbon on eligible devices | Hydrogen Low | Hydrogen High | Carbon High, else Hydrogen XHigh | Hydrogen (no Claude) |
+| Google AI Pro, Ultra | Hydrogen, Neon, Carbon, Orchestrator, Claude Opus and Sonnet | Hydrogen Low | Hydrogen High | Carbon High | Opus and Sonnet |
+| Enterprise | adds Argon, Flash and Pro | Hydrogen Low, else Flash | Hydrogen High, else Flash | Carbon, Neon, Argon or Pro High | as the plan offers |
+
+`deep` tries Carbon, then Neon, Argon and Pro, and on a plan with none of
+them Hydrogen at XHigh (or High where there is no XHigh). `fast` and
+`balanced` use Flash only where there is no Hydrogen. A family the catalogue
+does not list is skipped, so the same aliases work on every plan, and Ultra
+differs from Pro only in quota.
 
 `hydrogen-low`, `hydrogen-medium`, `hydrogen` (`hydrogen-high`) and
 `hydrogen-xhigh` (`hydrogen-extra`) select Gemini 4 Hydrogen, the fast
@@ -361,16 +371,18 @@ everyday model. `carbon`, `carbon-low`, `carbon-medium` and `carbon-high`
 select Gemini 4 Carbon, the most capable one. `neon-low`, `neon-medium`,
 `neon` (`neon-high`) and `neon-xhigh` (`neon-extra`) select Gemini 4 Neon,
 which sits between Hydrogen and Carbon. `argon`, `argon-low`,
-`argon-medium` and `argon-high` select Gemini 4 Argon. Without the family in
+`argon-medium` and `argon-high` select Gemini 4 Argon, and `flash*` and
+`pro*` the newest Flash and Pro; consumer plans no longer offer these three
+families, so on them the aliases fail. Without the family in
 your catalogue these fail with the list of models that exist. `gemini` picks
-the newest generation and, within it, Carbon, then Neon, then Argon, then Pro, never the
-fast Hydrogen.
+the newest generation and, within it, Carbon, then Neon, then Argon, then Pro,
+and Hydrogen only when the plan has nothing else.
 
 Claude models in agy come in Low, Medium and High effort variants. `opus` and
 `sonnet` take the highest effort offered; `opus-low`, `opus-medium`,
 `opus-high` and the matching `sonnet-*` aliases pick one. `haiku` resolves
-only if your plan offers a Claude Haiku, which the Google AI Pro catalogue
-currently does not.
+only if your plan offers a Claude Haiku, which no consumer catalogue currently
+does. `gpt-oss` resolves only on plans that still list GPT-OSS.
 
 `--effort low|medium|high|xhigh|max` picks a reasoning-effort variant
 independently and is passed straight to `agy --effort`. Which levels a model
@@ -380,7 +392,7 @@ Aliases only land on models they can vouch for:
 
 - **Previews and experiments are skipped.** An id or display name marked
   `preview`, `exp`, `experimental`, `beta`, `alpha`, `nightly` or `canary` is
-  never picked by an alias, so `flash` stays on the newest *stable* Flash while
+  never picked by an alias, so `hydrogen` stays on the newest *stable* Hydrogen while
   a new generation is in preview. Pass the id directly to use one, or set
   `AGY_ALLOW_PREVIEW=1` to let aliases consider them.
 - **Effort is never guessed.** If the newest models in a family stop using
@@ -393,7 +405,7 @@ Because an alias deliberately does not name a version, the wrapper prints the
 model it landed on so the choice stays auditable:
 
 ```text
-[wrapper] model: fast -> gemini-3.8-flash-low (Gemini 3.8 Flash (Low))
+[wrapper] model: fast -> gemini-4-hydrogen-low (Gemini 4 Hydrogen (Low))
 ```
 
 Set `AGY_QUIET=1` to silence that line.
@@ -570,8 +582,10 @@ launcher finds the installed plugin.
 
 ### Do I need an Antigravity subscription?
 
-You need whatever account `agy` accepts: Google AI Pro, Ultra, Code Assist
-Standard/Enterprise, or an enterprise GCP project. See the
+You need whatever account `agy` accepts: a free Google account, Google AI
+Plus, Pro or Ultra, Code Assist Standard/Enterprise, or an enterprise GCP
+project. Free and AI Plus offer only Gemini 4 Hydrogen; see the plan table
+under the model aliases. See the
 [Antigravity docs](https://antigravity.google/docs/cli-overview) for details.
 
 ### Does this plugin send data anywhere other than what `agy` sends?

@@ -492,15 +492,19 @@ user_alias_names() { _alias_rows; }
 # the concrete model is whatever the live catalogue currently offers there.
 # Adding a "Gemini 4 Flash" upstream makes `flash` point at it automatically.
 #
-# A spec is "family[,family...]|effort". The families are tried in order and
-# the first one the catalogue has wins, so the tiers reach the newest model a
-# plan offers: Hydrogen and Carbon need a paid Google AI plan, and Flash is
-# what the free plan has.
+# A spec is "family[:effort][,family[:effort]...]|effort". The families are
+# tried in order and the first one the catalogue has wins; a ":effort" on one
+# family overrides the spec's effort for that family alone. So the tiers reach
+# the newest model each plan offers. Since 2026-11-30 Antigravity's consumer
+# plans are: Free and Google AI Plus, Hydrogen only; Google AI Pro trials,
+# Hydrogen (Neon and Carbon on some devices); paid Google AI Pro and Ultra,
+# Hydrogen, Neon, Carbon and Claude. Argon, Flash and Pro remain on Enterprise
+# plans only, which is why the chains still end with them.
 builtin_alias_spec() {
   case "$(_lower "${1:-}")" in
     fast)                     echo "hydrogen,flash|low" ;;
     balanced)                 echo "hydrogen,flash|high" ;;
-    deep)                     echo "carbon,neon,argon,pro|high" ;;
+    deep)                     echo "carbon,neon,argon,pro,hydrogen:xhigh,hydrogen:high|high" ;;
     hydrogen-low)             echo "hydrogen|low" ;;
     hydrogen-medium|hydrogen-med) echo "hydrogen|medium" ;;
     hydrogen|hydrogen-high)   echo "hydrogen|high" ;;
@@ -541,32 +545,32 @@ builtin_alias_spec() {
 
 builtin_alias_names() {
   cat <<'ALIASES'
-fast	newest Hydrogen, low effort (Flash if your plan has no Hydrogen)
-balanced	newest Hydrogen, high effort (Flash if your plan has no Hydrogen)
-deep	newest Carbon, high effort (else Neon, else Argon, else Pro)
-hydrogen-low	newest Hydrogen, low effort (paid Google AI plans)
+fast	newest Hydrogen, low effort (every plan; Flash where there is no Hydrogen)
+balanced	newest Hydrogen, high effort (every plan; Flash where there is no Hydrogen)
+deep	newest Carbon, high effort (else Neon, Argon, Pro; Hydrogen XHigh on Free, Plus and trials)
+hydrogen-low	newest Hydrogen, low effort (every plan, Free and AI Plus included)
 hydrogen-medium (hydrogen-med)	newest Hydrogen, medium effort
 hydrogen (hydrogen-high)	newest Hydrogen, high effort
 hydrogen-xhigh (hydrogen-extra)	newest Hydrogen, extra-high effort
-carbon	newest Carbon, highest effort offered (Google AI Pro and Ultra plans)
+carbon	newest Carbon, highest effort offered (paid Google AI Pro and Ultra plans)
 carbon-low	newest Carbon, low effort
 carbon-medium (carbon-med)	newest Carbon, medium effort
 carbon-high	newest Carbon, high effort
-neon-low	newest Neon, low effort (Google AI Pro and Ultra plans)
+neon-low	newest Neon, low effort (paid Google AI Pro and Ultra plans)
 neon-medium (neon-med)	newest Neon, medium effort
 neon (neon-high)	newest Neon, high effort
 neon-xhigh (neon-extra)	newest Neon, extra-high effort
-flash-low	newest Flash, low effort
+flash-low	newest Flash, low effort (Enterprise plans only)
 flash-medium (flash-med)	newest Flash, medium effort
 flash (flash-high)	newest Flash, high effort
-pro-low	newest Pro, low effort
+pro-low	newest Pro, low effort (Enterprise plans only)
 pro-medium (pro-med)	newest Pro, medium effort
 pro (pro-high)	newest Pro, high effort
-argon	newest Argon, highest effort offered (Google AI Pro and Ultra plans)
+argon	newest Argon, highest effort offered (Enterprise plans only)
 argon-low	newest Argon, low effort
 argon-medium (argon-med)	newest Argon, medium effort
 argon-high	newest Argon, high effort
-sonnet (claude-sonnet)	newest Claude Sonnet, highest effort offered
+sonnet (claude-sonnet)	newest Claude Sonnet, highest effort offered (paid AI Pro and Ultra, not trials)
 sonnet-low	newest Claude Sonnet, low effort
 sonnet-medium (sonnet-med)	newest Claude Sonnet, medium effort
 sonnet-high	newest Claude Sonnet, high effort
@@ -575,8 +579,8 @@ opus-low	newest Claude Opus, low effort
 opus-medium (opus-med)	newest Claude Opus, medium effort
 opus-high	newest Claude Opus, high effort
 haiku (claude-haiku)	newest Claude Haiku, if your plan offers one
-gpt-oss (gpt-oss-120b)	newest GPT-OSS
-gemini	newest Gemini of any family, Carbon/Argon/Pro on a tie
+gpt-oss (gpt-oss-120b)	newest GPT-OSS (no longer on consumer plans)
+gemini	newest Gemini of any family, Carbon, then Neon, on a tie
 claude	newest Claude of any family, Opus on a tie
 ALIASES
 }
@@ -731,19 +735,23 @@ resolve_model() {
   # 3. Built-in intent alias resolved against the live catalogue.
   local spec
   if spec="$(builtin_alias_spec "$input" 2>/dev/null)" && [ -n "$spec" ]; then
-    local families="${spec%%|*}" effort="${spec#*|}" family rc=1 c
+    local families="${spec%%|*}" spec_effort="${spec#*|}" effort family entry rc=1 c
     local skipped_rc=1 skipped_family="" skipped_candidates=""
     # Try each family in turn. One the catalogue lacks (1), or has only as a
     # preview (3), passes to the next; the preview is reported only if no
     # family resolves. Variants the wrapper cannot read (2) stop the search:
-    # moving on to an older family there would hide the problem.
+    # moving on to an older family there would hide the problem. The one
+    # exception is an entry with its own ":effort", which a later entry of the
+    # same family backs up (hydrogen:xhigh, then hydrogen:high).
     local fams=()
     IFS=',' read -r -a fams <<<"$families"
-    for family in "${fams[@]}"; do
+    for entry in "${fams[@]}"; do
+      family="${entry%%:*}"; effort="$spec_effort"
+      [ "$entry" = "$family" ] || effort="${entry#*:}"
       rc=0
       _resolve_family "$family" "$effort" || rc=$?
       [ "$rc" -eq 0 ] && [ -n "$FAMILY_ID" ] && break
-      [ "$rc" -eq 2 ] && break
+      [ "$rc" -eq 2 ] && [ "$entry" = "$family" ] && break
       if [ "$rc" -eq 3 ] && [ "$skipped_rc" -ne 3 ]; then
         skipped_rc=3; skipped_family="$family"; skipped_candidates="$FAMILY_CANDIDATES"
       fi
