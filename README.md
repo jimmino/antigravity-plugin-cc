@@ -497,8 +497,9 @@ agy  →  ~/.gemini/config/skills/ask-claude/scripts/ask-claude(.ps1)
 
 `/agy-bridge:ask` is a plain pass-through. The offload commands are not: they
 
-- run `agy --mode plan` with slash commands disabled, so the model **cannot
-  write files or run commands** even in a folder `agy` is trusted in. On a build
+- run `agy --mode plan`, so the model **cannot write files or run commands**
+  even in a folder `agy` is trusted in. They never add
+  `--disable-slash-commands`: from agy 1.5 on, that flag cancels `--mode plan`. On a build
   with no `--mode` flag they refuse to run rather than send an unrestricted
   agent into your repository;
 - refuse any `agy` flag after the prompt except `--sandbox`. `agy` honours the
