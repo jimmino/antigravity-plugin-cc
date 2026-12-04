@@ -1,5 +1,9 @@
 # Keeps the SHA-pinned actions in .github/workflows current. Grouped, so a week
 # with several bumps is one pull request rather than one per action.
+#
+# This repository is a fork, and GitHub ignores this file on forks until
+# version updates are switched on by hand: Settings > Advanced Security >
+# Dependabot > "Dependabot version updates" > Enable.
 version: 2
 updates:
   - package-ecosystem: github-actions
