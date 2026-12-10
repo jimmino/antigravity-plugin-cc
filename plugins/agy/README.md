@@ -59,8 +59,10 @@ Google's installer: `curl -fsSL https://antigravity.google/cli/install.sh | bash
 No other command downloads anything.
 
 **Read-only by default.** `/agy-bridge:offload`, `/agy-bridge:fanout` and `/agy-bridge:review` run
-`agy --mode plan`, which gives the model a file viewer only. The prompt also
-tells it not to read `.env` files. `/agy-bridge:ask`, `/agy-bridge:delegate` and
+`agy --mode plan` with deny rules for that run only (passed with
+`agy --settings`, never saved), so `agy` refuses every file write, shell
+command, MCP tool call and URL fetch, including ones your own agy allow rules
+would permit. The prompt also tells it not to read `.env` files. `/agy-bridge:ask`, `/agy-bridge:delegate` and
 `/agy-bridge:research` run `agy` with its normal permissions, so `agy` can edit files
 and run commands there, as it does in your terminal.
 

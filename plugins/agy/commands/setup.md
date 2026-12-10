@@ -52,4 +52,10 @@ The check also reports what the installed `agy` build supports:
 - `jsonOutput: false` — no `--output-format json`, or no `python3` on PATH.
   Offloading still works, but without token telemetry or the detection that
   tells a real answer from the narration of a turn cut short.
-- `offload: true` — the read-only offload path is available.
+- `denyRules: false` — the build has no `--settings` flag, so an offload
+  cannot carry the deny rules that block writes, commands, MCP tools and URL
+  fetches. `--mode plan` alone does not hold a run read-only on agy 1.5, so
+  `/agy-bridge:offload`, `/agy-bridge:fanout` and `/agy-bridge:review` refuse
+  to run. `agy update` fixes it.
+- `offload: true` — the read-only offload path is available (`planMode` and
+  `denyRules` are both true).

@@ -3,6 +3,7 @@
 #
 # Env knobs:
 #   FAKE_AGY_MODE        new (default) | old-no-model | old-no-models | no-effort | old-no-mode
+#                        | no-settings (has --mode, but no --settings for deny rules)
 #   FAKE_AGY_CATALOG     path to a TSV catalogue served by `models`
 #   FAKE_AGY_JSON        1 => `models --output-format json` is supported
 #   FAKE_AGY_ARGV_LOG    path; every non-help invocation appends its argv here
@@ -48,6 +49,10 @@ print_help() {
       echo "  --output-format                 Output format for print mode (text, json)"
       echo "  --print-timeout                 Optional time limit for print mode"
       ;;
+  esac
+  case "$mode" in
+    old-no-mode|old-no-model|no-settings) : ;;
+    *) echo "  --settings                      Settings for this session only, never saved" ;;
   esac
   echo "  -p                              Short alias for --print"
   echo "  --print                         Run a single prompt non-interactively"

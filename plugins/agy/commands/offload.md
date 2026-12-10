@@ -72,7 +72,8 @@ Flags, all before the prompt:
   read. Keep it unless you name every file in the prompt.
 
 After the prompt, only `--sandbox` is accepted. Any other agy flag there is
-refused, because one such as `--mode` would switch off the read-only guard.
+refused, because one such as `--mode` or `--settings` would switch off the
+read-only guard.
 
 Run it with `run_in_background: true` — each call takes 1–3 minutes.
 

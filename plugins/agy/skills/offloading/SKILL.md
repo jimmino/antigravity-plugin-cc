@@ -25,8 +25,9 @@ avoid a quarter-million tokens of context.**
 | `/agy-bridge:fanout` | several offload jobs in parallel |
 | `/agy-bridge:ask` | a plain `agy -p` pass-through — not read-only, no guard, no telemetry |
 
-`/agy-bridge:offload`, `/agy-bridge:fanout` and `/agy-bridge:review` all run `agy --mode plan`, so
-the model cannot write files or run commands. This
+`/agy-bridge:offload`, `/agy-bridge:fanout` and `/agy-bridge:review` all run `agy --mode plan` with
+session deny rules (`--settings`), so the model cannot write files, run
+commands, call MCP tools or fetch URLs. This
 matters most in a folder `agy` already trusts, where it would otherwise be
 allowed to edit. The `agy-bridge:offload` subagent is the programmatic path to the same
 engine.
