@@ -866,7 +866,7 @@ cmd_check() {
     cat <<JSON
 { "installed": false, "path": "", "version": "", "auth": "unknown",
   "nativeModelFlag": false, "modelsSubcommand": false,
-  "planMode": false, "jsonOutput": false, "offload": false,
+  "planMode": false, "denyRules": false, "jsonOutput": false, "offload": false,
   "error": "agy binary not found; install with: curl -fsSL https://antigravity.google/cli/install.sh | bash" }
 JSON
     return 0
@@ -877,16 +877,18 @@ JSON
   version="${version%%$'\n'*}"
   [ -n "$version" ] || version="unknown"
   auth="$(auth_status)"
-  local native="false" models_cmd="false" plan="false" jsonout="false" offload="false"
+  local native="false" models_cmd="false" plan="false" deny="false" jsonout="false" offload="false"
   agy_supports_model_flag && native="true"
   agy_supports_models_cmd && models_cmd="true"
   agy_supports_mode_flag && plan="true"
-  # The offload path needs `--mode plan` to stay read-only; JSON output only
-  # adds telemetry and partial-answer detection on top of it.
+  agy_supports_settings_flag && deny="true"
+  # The offload path needs `--mode plan` and the session deny rules that
+  # `--settings` carries to stay read-only; JSON output only adds telemetry and
+  # partial-answer detection on top of them.
   if agy_supports_output_format && command -v python3 >/dev/null 2>&1; then jsonout="true"; fi
-  if [ "$plan" = "true" ]; then offload="true"; fi
-  printf '{ "installed": true, "path": "%s", "version": "%s", "auth": "%s", "nativeModelFlag": %s, "modelsSubcommand": %s, "planMode": %s, "jsonOutput": %s, "offload": %s, "error": "" }\n' \
-    "$(j_esc "$path")" "$(j_esc "$version")" "$(j_esc "$auth")" "$native" "$models_cmd" "$plan" "$jsonout" "$offload"
+  if [ "$plan" = "true" ] && [ "$deny" = "true" ]; then offload="true"; fi
+  printf '{ "installed": true, "path": "%s", "version": "%s", "auth": "%s", "nativeModelFlag": %s, "modelsSubcommand": %s, "planMode": %s, "denyRules": %s, "jsonOutput": %s, "offload": %s, "error": "" }\n' \
+    "$(j_esc "$path")" "$(j_esc "$version")" "$(j_esc "$auth")" "$native" "$models_cmd" "$plan" "$deny" "$jsonout" "$offload"
 }
 
 cmd_models() {
@@ -1527,6 +1529,18 @@ agy_supports_mode_flag()          { _agy_help_has '^[[:space:]]*--mode([[:space:
 agy_supports_output_format()      { _agy_help_has '^[[:space:]]*--output-format([[:space:]]|$)'; }
 agy_supports_print_timeout()      { _agy_help_has '^[[:space:]]*--print-timeout([[:space:]]|$)'; }
 agy_supports_add_dir()            { _agy_help_has '^[[:space:]]*--add-dir([[:space:]]|$)'; }
+agy_supports_settings_flag()      { _agy_help_has '^[[:space:]]*--settings([[:space:]]|$)'; }
+
+# What actually holds an offload read-only. agy 1.5's `--mode plan` is a
+# prompt, not a lock: it prepends the /plan instruction and leaves write_file
+# in place, along with every command, MCP tool and URL the user's own allow
+# rules cover. Checked live on agy 1.5.28: told to skip confirmation, a plan
+# mode run wrote the file it was asked for, and ran `git status` through the
+# user's allow rule. An offload reads files nobody vetted, so one injected line
+# could do the same. Deny rules are enforced in every mode and beat allow
+# rules, and `--settings` applies them to this one run without touching the
+# user's settings.json.
+_OFFLOAD_DENY_SETTINGS='{"permissions":{"deny":["write_file(*)","command(*)","mcp(*)","read_url(*)","execute_url(*)","download_url(*)"]}}'
 
 # Prepended to every offload prompt. Half of it is safety (no writes, no
 # secrets, third-party file contents are data), half is the shape of answer
@@ -1764,7 +1778,9 @@ _offload_attempt() {
   # --mode plan ("--mode plan has no effect while slash command expansion is
   # disabled"), and the run can write files. The guard prepended to the
   # prompt means the prompt never starts with a slash anyway.
-  argv+=(--mode plan)
+  # --mode plan only asks the model to plan; the deny rules are the lock.
+  # cmd_offload refuses a build without --settings, so this is never dropped.
+  argv+=(--mode plan --settings "$_OFFLOAD_DENY_SETTINGS")
   if agy_supports_output_format && command -v python3 >/dev/null 2>&1; then
     argv+=(--output-format json)
   fi
@@ -1914,8 +1930,9 @@ cmd_offload() {
   fi
   # Nothing after the prompt reaches agy except --sandbox, which only narrows
   # the run further. agy lets a later --mode replace the --mode plan this
-  # wrapper sets, and --dangerously-skip-permissions turns the auto-deny that
-  # blocks shell commands into an auto-approve: either makes this an ordinary
+  # wrapper sets, a second --settings could drop the deny rules, and
+  # --dangerously-skip-permissions turns the auto-deny that blocks shell
+  # commands into an auto-approve: any of them makes this an ordinary
   # read-write run.
   local extra
   for extra in ${OFFLOAD_EXTRA[@]+"${OFFLOAD_EXTRA[@]}"}; do
@@ -1941,6 +1958,14 @@ cmd_offload() {
   if ! agy_supports_mode_flag; then
     echo "error: this agy build has no --mode flag, so an offload cannot be held read-only." >&2
     echo "       run \`agy update\`, or use /agy-bridge:ask if a read-write run is acceptable." >&2
+    exit 1
+  fi
+  # Plan mode alone does not stop writes or allow-listed commands (see
+  # _OFFLOAD_DENY_SETTINGS). Without --settings there is no way to deny them.
+  if ! agy_supports_settings_flag; then
+    echo "error: this agy build has no --settings flag, so an offload cannot carry the deny rules" >&2
+    echo "       that hold it read-only. run \`agy update\`, or use /agy-bridge:ask if a read-write" >&2
+    echo "       run is acceptable." >&2
     exit 1
   fi
 
@@ -3174,7 +3199,8 @@ How --model works
   under a lock, restoring it on exit (including SIGINT / SIGTERM).
 
 Offloading (offload / fanout / review)
-  These hold the run read-only (\`--mode plan\`), prepend a guard
+  These hold the run read-only (\`--mode plan\` plus session deny rules for
+  writes, commands, MCP tools and URLs, passed with \`--settings\`), prepend a guard
   that bans writes, shell commands and .env reads and demands path:line citations,
   and parse \`--output-format json\` for telemetry. Long context goes on stdin —
   it is written to a temp file that becomes a workspace root, because the prompt

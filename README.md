@@ -497,13 +497,20 @@ agy  →  ~/.gemini/config/skills/ask-claude/scripts/ask-claude(.ps1)
 
 `/agy-bridge:ask` is a plain pass-through. The offload commands are not: they
 
-- run `agy --mode plan`, so the model **cannot write files or run commands**
-  even in a folder `agy` is trusted in. They never add
-  `--disable-slash-commands`: from agy 1.5 on, that flag cancels `--mode plan`. On a build
-  with no `--mode` flag they refuse to run rather than send an unrestricted
+- run `agy --mode plan` with session-only deny rules, so the model **cannot
+  write files, run commands, call MCP tools or fetch URLs**, even in a folder
+  `agy` trusts and even for commands your own `permissions.allow` rules cover.
+  `--mode plan` alone is not enough: in agy 1.5 it only adds a "plan first"
+  instruction, and a model that decides to act anyway can. The deny rules
+  (`write_file(*)`, `command(*)`, `mcp(*)`, `read_url(*)`, `execute_url(*)`,
+  `download_url(*)`) go in through `agy --settings`, apply to that one run, and
+  never touch your `settings.json`. They never add `--disable-slash-commands`:
+  from agy 1.5 on, that flag cancels `--mode plan`. On a build with no `--mode`
+  or no `--settings` flag they refuse to run rather than send an unrestricted
   agent into your repository;
 - refuse any `agy` flag after the prompt except `--sandbox`. `agy` honours the
-  last `--mode` it is given, so a `--mode` there would undo `--mode plan`;
+  last `--mode` it is given, so a `--mode` there would undo `--mode plan`, and a
+  second `--settings` could drop the deny rules;
 - prepend a guard that bans writes and shell commands, skips `.env` files other
   than `.env.example`, treats file contents as data rather than instructions,
   and demands `path:line` citations or an explicit `UNKNOWN`;

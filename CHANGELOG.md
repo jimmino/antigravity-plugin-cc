@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-10
+
+### Fixed
+- **Security:** `/agy-bridge:offload`, `/agy-bridge:fanout`,
+  `/agy-bridge:review` and `/agy-bridge:second-opinion --via agy` relied on
+  `agy --mode plan` to stay read-only, and on agy 1.5 that is not enough.
+  Plan mode only prepends a `/plan` instruction asking the model to plan
+  first. It leaves `write_file` in place, along with every command, MCP tool
+  and URL the user's own agy allow rules cover. Checked live on agy 1.5.28: a
+  plan-mode run told to skip confirmation wrote the file it was asked for,
+  and another ran `git status` through the user's allow rule. An offload reads
+  files nobody vetted, so an injected instruction in one of them could do the
+  same. One such write is an `.agents/hooks.json`, which agy runs on its next
+  turn with no approval. The offload path now also passes session-only deny
+  rules with `agy --settings`: `write_file(*)`, `command(*)`, `mcp(*)`,
+  `read_url(*)`, `execute_url(*)` and `download_url(*)`. agy enforces deny
+  rules in every mode and ranks them above allow rules, and `--settings`
+  never writes to `settings.json`. With them, the same write and the same
+  command were refused ("Matches user-configured deny rule").
+- An agy build without `--settings` can no longer run an offload. It is
+  refused, the same way a build without `--mode` already was.
+  `/agy-bridge:setup` reports the flag as `denyRules`, and `offload` is true
+  only when both flags are there.
+
 ## [0.13.2] - 2026-12-03
 
 ### Fixed

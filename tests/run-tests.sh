@@ -1157,6 +1157,26 @@ argv_contains() {
   grep -Fq -- "$1" "$FAKE_AGY_ARGV_LOG"
 }
 
+# The argument that follows $1 in agy's recorded argv.
+agy_argv_after() {
+  [ -f "${FAKE_AGY_ARGV_LOG:-}" ] || return 0
+  awk -v flag="$1" 'prev == flag { print; exit } { prev = $0 }' "$FAKE_AGY_ARGV_LOG"
+}
+
+# agy 1.5's --mode plan is only a prompt. What holds an offload read-only is
+# the session deny list passed with --settings: every rule must be there, and
+# it must be valid JSON, or agy rejects it.
+assert_offload_deny_rules() {
+  local what="$1" s rule
+  s="$(agy_argv_after --settings)"
+  if [ -z "$s" ]; then fail_msg "$what must pass --settings with deny rules"; return; fi
+  for rule in 'write_file(*)' 'command(*)' 'mcp(*)' 'read_url(*)' 'execute_url(*)' 'download_url(*)'; do
+    assert_contains "$s" "\"$rule\"" "$what must deny $rule"
+  done
+  printf '%s' "$s" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d["permissions"]["deny"], list)' 2>/dev/null \
+    || fail_msg "$what: --settings must be a JSON object with permissions.deny"
+}
+
 # Same as run_wrapper, but with something on stdin.
 run_wrapper_stdin() {
   local data="$1"; shift
@@ -1196,6 +1216,35 @@ t_offload_runs_read_only() {
   # must never ride along with --mode plan.
   ! argv_has "--disable-slash-commands" || fail_msg "offload must not pass --disable-slash-commands: it cancels --mode plan"
   argv_has "--output-format" || fail_msg "offload must ask for structured output"
+  assert_offload_deny_rules "offload"
+}
+
+t_offload_fails_closed_without_deny_rules() {
+  export FAKE_AGY_MODE=no-settings FAKE_AGY_RESPONSE="ok"
+  run_wrapper offload --dir "$SANDBOX" "q"
+  assert_eq 1 "$RC" "plan mode alone does not hold an offload read-only"
+  assert_contains "$ERR" "--settings" "and must name the missing flag"
+  assert_contains "$ERR" "read-only" "and say why"
+  assert_eq "" "$(argv_log)" "agy must not run at all"
+}
+
+t_fanout_passes_deny_rules() {
+  export FAKE_AGY_RESPONSE="ok"
+  run_wrapper fanout --dir "$SANDBOX" --prompt "where is auth"
+  assert_eq 0 "$RC" "fanout should succeed"
+  assert_offload_deny_rules "fanout"
+}
+
+t_review_passes_deny_rules() {
+  mkdir -p "$SANDBOX/repo"
+  ( cd "$SANDBOX/repo" \
+    && git init -q . \
+    && git config user.email t@e.st && git config user.name test \
+    && echo one > f.txt && git add f.txt && git commit -qm init \
+    && echo two >> f.txt ) >/dev/null 2>&1
+  export FAKE_AGY_RESPONSE="ok"
+  ( cd "$SANDBOX/repo" && bash "$WRAPPER" review "check this" ) >/dev/null 2>&1
+  assert_offload_deny_rules "review"
 }
 
 t_offload_injects_the_guard() {
@@ -2215,6 +2264,7 @@ t_legacy_sed_fallback_escapes_the_model_name() {
 t_check_reports_offload_capabilities() {
   run_wrapper check
   assert_contains "$OUT" '"planMode": true'   "a modern build supports plan mode"
+  assert_contains "$OUT" '"denyRules": true'  "and session deny rules"
   assert_contains "$OUT" '"jsonOutput": true' "and structured output"
   assert_contains "$OUT" '"offload": true'    "so offloading is available"
 }
@@ -2224,6 +2274,14 @@ t_check_reports_offload_unavailable_on_old_builds() {
   run_wrapper check
   assert_contains "$OUT" '"planMode": false' "an old build has no plan mode"
   assert_contains "$OUT" '"offload": false'  "so offloading is unavailable"
+}
+
+t_check_reports_offload_unavailable_without_deny_rules() {
+  export FAKE_AGY_MODE=no-settings
+  run_wrapper check
+  assert_contains "$OUT" '"planMode": true'   "the build has plan mode"
+  assert_contains "$OUT" '"denyRules": false' "but no --settings for deny rules"
+  assert_contains "$OUT" '"offload": false'   "so offloading is unavailable"
 }
 
 # ------------------------------------------------------------ file map ----
@@ -2464,6 +2522,7 @@ t_second_opinion_via_agy_never_calls_claude() {
   assert_contains "$OUT" "agy opinion" "the answer comes back"
   argv_has "claude-opus-5-5-high" || fail_msg "the default is Opus at high effort, inside agy"
   argv_has "plan" || fail_msg "it is held read-only"
+  assert_offload_deny_rules "second-opinion --via agy"
   argv_contains "what would change your mind" || fail_msg "the second-opinion framing is kept"
   if [ -f "$FAKE_CLAUDE_ARGV" ]; then fail_msg "the claude CLI must not run"; fi
 }
@@ -2670,6 +2729,7 @@ it "check: reports a missing binary"                    t_check_reports_missing_
 it "check: emits valid JSON"                            t_check_output_is_valid_json
 it "check: reports offload capabilities"                t_check_reports_offload_capabilities
 it "check: no offload on old builds"                    t_check_reports_offload_unavailable_on_old_builds
+it "check: no offload without deny rules"               t_check_reports_offload_unavailable_without_deny_rules
 it "review: requires a diff"                            t_review_requires_a_diff
 it "review: honours --model"                            t_review_accepts_model_flag
 it "review: diff goes in as context, not argv"           t_review_sends_the_diff_as_context_not_argv
@@ -2759,6 +2819,9 @@ it "security: alias values are never executed"          t_aliases_file_is_never_
 it "security: catalogue content is never executed"      t_catalogue_content_is_never_executed
 it "security: offload refuses agy flags after the prompt"  t_offload_refuses_flags_after_the_prompt
 it "security: offload still forwards --sandbox"            t_offload_forwards_sandbox_after_the_prompt
+it "security: offload fails closed without deny rules"     t_offload_fails_closed_without_deny_rules
+it "security: fanout passes the deny rules"                t_fanout_passes_deny_rules
+it "security: review passes the deny rules"                t_review_passes_deny_rules
 it "security: second-opinion ignores project settings"     t_second_opinion_ignores_project_settings
 it "security: commands pre-approve only their own call"    t_commands_preapprove_only_their_own_wrapper_call
 it "security: secret-holding paths are recognised"         t_secret_path_predicate

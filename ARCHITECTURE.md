@@ -53,15 +53,18 @@ aliases and resolved at runtime.
 `ask`, `delegate` and `research` are pass-throughs: whatever `agy` would do
 normally, it does.
 
-`offload`, `fanout` and `review` are not. They run `agy --mode plan` with slash
-commands disabled so the model cannot write or shell out, prepend a guard that
-bans `.env` reads and demands `path:line` citations, take long context on stdin
-as a workspace file rather than on the command line, and parse
-`--output-format json` for telemetry and for the detection that tells a real
-answer from the narration of a turn cut short. `agy` gives such a run only
-`view_file`, so they also write a map of the workspace for the model to read.
-On a build with no `--mode` flag they refuse to run rather than silently drop
-the read-only guarantee.
+`offload`, `fanout` and `review` are not. They run `agy --mode plan` and pass
+session-only deny rules with `--settings` (`write_file`, `command`, `mcp`,
+`read_url`, `execute_url`, `download_url`), so the model cannot write or shell
+out. Plan mode alone only asks the model to plan first; the deny rules are what
+agy enforces, and they beat the user's own allow rules. The commands also
+prepend a guard that bans `.env` reads and demands `path:line` citations, take
+long context on stdin as a workspace file rather than on the command line, and
+parse `--output-format json` for telemetry and for the detection that tells a
+real answer from the narration of a turn cut short. A headless run has no tool
+that lists or searches a folder, so they also write a map of the workspace for
+the model to read. On a build with no `--mode` or no `--settings` flag they
+refuse to run rather than silently drop the read-only guarantee.
 
 Without `--model`, every path takes its model from the profile
 (`agy-run.sh profile`): `gemini` keeps the original defaults, `claude` uses
