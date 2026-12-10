@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-10
+
+### Fixed
+- `/agy-bridge:setup` said `auth: oauth` after an `agy logout`. It only
+  checked that agy's folder exists, and a sign-out leaves the folder in place.
+  When the installed agy lists a `login` subcommand (1.5.28 and later), setup
+  now asks `agy login --status`: exit 0 is `oauth`, exit 1 is `missing`. Any
+  other exit, or no answer within 10 seconds, falls back to the folder check.
+  `ANTIGRAVITY_API_KEY` still comes first. The command prints the account's
+  email address, so its output is discarded and never reaches the JSON.
+  The check before each call keeps the folder check, so calls do not pay the
+  half second the status check takes.
+
+### Changed
+- The sign-in advice now says `agy login` (`agy login --no-browser` over SSH),
+  with `agy` run once interactively for builds older than 1.5.28. This covers
+  `/agy-bridge:setup`, the README and the "not authenticated" error.
+
 ## [0.13.3] - 2026-12-10
 
 ### Fixed

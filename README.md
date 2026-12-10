@@ -95,8 +95,9 @@ installer:
 curl -fsSL https://antigravity.google/cli/install.sh | bash
 ```
 
-If `agy` is installed but not logged in, run `agy` once interactively in your
-terminal to complete OAuth — or export `ANTIGRAVITY_API_KEY`.
+If `agy` is installed but not logged in, run `agy login` in your terminal
+(`agy login --no-browser` over SSH; on builds older than 1.5.28, run `agy` once
+interactively instead) — or export `ANTIGRAVITY_API_KEY`.
 
 ## Usage
 
