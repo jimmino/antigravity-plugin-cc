@@ -124,6 +124,43 @@ agy_supports_models_cmd() {
   _agy_help_has '^[[:space:]]*models([[:space:]]|$)'
 }
 
+agy_supports_login_cmd() {
+  _agy_help_has '^[[:space:]]*login([[:space:]]|$)'
+}
+
+# Sign-in state as agy itself reports it, for `check`. auth_status only sees
+# whether agy's folder exists, and `agy logout` leaves the folder behind, so
+# after a sign-out it still said "oauth". agy 1.5.28 added `agy login --status`:
+# exit 0 when signed in, 1 when not. Any other exit, or no answer within the
+# limit, falls back to the folder check rather than guessing.
+#
+# Both output streams go to /dev/null: the command prints the account's email
+# address, and none of it may reach the JSON. It costs about half a second, so
+# it runs only from `check`, never from require_ready on every call.
+#
+# Call _agy_help_load in the calling shell first: this usually runs inside
+# `$(...)`, where a help cache filled here would die with the subshell.
+AGY_LOGIN_STATUS_TIMEOUT=10
+auth_status_live() {
+  local path="$1" rc=0
+  if [ -n "${ANTIGRAVITY_API_KEY:-}" ] || ! agy_supports_login_cmd; then
+    auth_status
+    return 0
+  fi
+  # stdin from /dev/null: if a build ever ignored --status and began an
+  # interactive sign-in, it must not sit waiting for input.
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "${AGY_LOGIN_STATUS_TIMEOUT}s" "$path" login --status </dev/null >/dev/null 2>&1 || rc=$?
+  else
+    "$path" login --status </dev/null >/dev/null 2>&1 || rc=$?
+  fi
+  case "$rc" in
+    0) echo "oauth" ;;
+    1) echo "missing" ;;
+    *) auth_status ;;
+  esac
+}
+
 # ------------------------------------------------------------ catalogue ----
 # Normalised catalogue format, one model per line: "<id><TAB><label>".
 
@@ -876,7 +913,10 @@ JSON
   version="$("$path" --version 2>/dev/null || true)"
   version="${version%%$'\n'*}"
   [ -n "$version" ] || version="unknown"
-  auth="$(auth_status)"
+  # Fill the help cache in this shell, so the probe inside the $(...) below and
+  # the capability probes after it share one `agy --help` run.
+  _agy_help_load
+  auth="$(auth_status_live "$path")"
   local native="false" models_cmd="false" plan="false" deny="false" jsonout="false" offload="false"
   agy_supports_model_flag && native="true"
   agy_supports_models_cmd && models_cmd="true"
@@ -922,9 +962,13 @@ require_ready() {
     echo "       install: curl -fsSL https://antigravity.google/cli/install.sh | bash" >&2
     exit 127
   fi
+  # The folder check, not auth_status_live: this runs before every call, and
+  # `agy login --status` would add about half a second to each one. So this
+  # catches only an agy that was never set up; /agy-bridge:setup asks agy.
   if [ "$(auth_status)" = "missing" ]; then
     echo "error: agy is not authenticated." >&2
-    echo "       run \`agy\` once interactively, or export ANTIGRAVITY_API_KEY" >&2
+    echo "       run \`agy login\` (agy 1.5.28+; \`agy login --no-browser\` over SSH)," >&2
+    echo "       or \`agy\` once interactively on older builds, or export ANTIGRAVITY_API_KEY" >&2
     exit 1
   fi
   echo "$path"

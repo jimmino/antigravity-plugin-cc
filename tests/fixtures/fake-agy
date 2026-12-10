@@ -12,6 +12,11 @@
 #   FAKE_AGY_EXIT        exit code for a prompt run (default 0)
 #   FAKE_AGY_STDOUT      canned stdout for a prompt run
 #   FAKE_AGY_MODELS_FAIL 1 => `models` fails (simulates offline)
+#   FAKE_AGY_LOGIN       in (default) | out | absent | error — what `login --status`
+#                        reports: signed in (exit 0, prints an email), signed out
+#                        (exit 1), not a subcommand at all (left out of --help,
+#                        as on builds before 1.5.28), or a failed check (exit 2)
+#   FAKE_AGY_LOGIN_LOG   path; every `login` invocation appends its argv here
 #
 # Print-mode / offload knobs (only meaningful with --output-format json):
 #   FAKE_AGY_RESPONSE        the answer text (single line; default fake-agy-ok)
@@ -59,6 +64,10 @@ print_help() {
   echo ""
   echo "Available subcommands:"
   echo "  changelog       Show changelog and release notes"
+  if [ "${FAKE_AGY_LOGIN:-in}" != "absent" ]; then
+    echo "  login           Sign in to your account"
+    echo "  logout          Sign out and clear saved credentials"
+  fi
   case "$mode" in
     old-no-models|old-no-model) : ;;
     *)                          echo "  models          List available models" ;;
@@ -69,6 +78,20 @@ print_help() {
 case "${1:-}" in
   --help|-h) print_help; exit 0 ;;
   --version) echo "9.9.9-fake"; exit 0 ;;
+  login)
+    if [ -n "${FAKE_AGY_LOGIN_LOG:-}" ]; then printf '%s\n' "$*" >> "$FAKE_AGY_LOGIN_LOG"; fi
+    if [ "${2:-}" != "--status" ]; then
+      echo "fake-agy: only 'login --status' is simulated" >&2
+      exit 2
+    fi
+    # Real agy names the account on stdout; the wrapper must never pass it on.
+    case "${FAKE_AGY_LOGIN:-in}" in
+      in)     echo "Signed in as fake-user@example.com"; exit 0 ;;
+      out)    echo "Not signed in" >&2; exit 1 ;;
+      error)  echo "error: could not read credentials for fake-user@example.com" >&2; exit 2 ;;
+      *)      echo "Error: unknown command \"login\"" >&2; exit 2 ;;
+    esac
+    ;;
   models)
     shift
     if [ "${1:-}" = "--output-format" ]; then

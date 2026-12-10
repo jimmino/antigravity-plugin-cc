@@ -57,7 +57,7 @@ JSON
   unset FAKE_AGY_RESPONSE FAKE_AGY_EMPTY FAKE_AGY_STATUS FAKE_AGY_IN FAKE_AGY_OUT 2>/dev/null || true
   unset FAKE_AGY_DENIED_COMMAND FAKE_AGY_DENIED_URL FAKE_AGY_STDERR FAKE_AGY_FAIL_MODELS FAKE_AGY_ARGV_APPEND 2>/dev/null || true
   unset FAKE_AGY_CTX_COPY FAKE_CLAUDE_PWD FAKE_TIMEOUT_LOG 2>/dev/null || true
-  unset FAKE_AGY_MAP_COPY FAKE_AGY_FAIL_MESSAGE 2>/dev/null || true
+  unset FAKE_AGY_MAP_COPY FAKE_AGY_FAIL_MESSAGE FAKE_AGY_LOGIN FAKE_AGY_LOGIN_LOG 2>/dev/null || true
   # The profile, the config file and the usage ledger all live under the
   # sandbox, so a developer's own profile never steers a test.
   unset AGY_PROFILE AGY_CONFIG_FILE AGY_LEDGER AGY_LEDGER_FILE AGY_OFFLOAD_MAP_MAX XDG_STATE_HOME 2>/dev/null || true
@@ -2284,6 +2284,116 @@ t_check_reports_offload_unavailable_without_deny_rules() {
   assert_contains "$OUT" '"offload": false'   "so offloading is unavailable"
 }
 
+# --------------------------------------------------------------- sign-in ----
+# agy 1.5.28 added `agy login --status`. The sandbox's agy folder exists in every
+# case below, so the folder check alone would always say "oauth".
+login_log() { cat "$FAKE_AGY_LOGIN_LOG" 2>/dev/null || true; }
+
+t_check_auth_asks_agy_when_signed_in() {
+  unset ANTIGRAVITY_API_KEY
+  export FAKE_AGY_LOGIN=in FAKE_AGY_LOGIN_LOG="$SANDBOX/login.log"
+  run_wrapper check
+  assert_eq 0 "$RC" "check should succeed"
+  assert_contains "$OUT" '"auth": "oauth"' "a signed-in agy is reported as oauth"
+  assert_eq "login --status" "$(login_log)" "check asks agy itself"
+  assert_not_contains "$OUT" "example.com" "the account's email must not reach the JSON"
+  assert_not_contains "$ERR" "example.com" "nor stderr"
+}
+
+t_check_auth_missing_after_logout() {
+  # The bug: `agy logout` leaves the folder, and setup still said "oauth".
+  unset ANTIGRAVITY_API_KEY
+  export FAKE_AGY_LOGIN=out
+  run_wrapper check
+  assert_eq 0 "$RC" "check should succeed"
+  assert_contains "$OUT" '"auth": "missing"' "a signed-out agy is reported as missing"
+}
+
+t_check_auth_falls_back_without_login_cmd() {
+  unset ANTIGRAVITY_API_KEY
+  export FAKE_AGY_LOGIN=absent FAKE_AGY_LOGIN_LOG="$SANDBOX/login.log"
+  run_wrapper check
+  assert_contains "$OUT" '"auth": "oauth"' "an older build keeps the folder check"
+  assert_eq "" "$(login_log)" "a build whose --help lists no login is never asked"
+  rm -rf "$AGY_HOME"
+  run_wrapper check
+  assert_contains "$OUT" '"auth": "missing"' "and the folder check still sees a missing folder"
+}
+
+t_check_auth_falls_back_when_status_errors() {
+  unset ANTIGRAVITY_API_KEY
+  export FAKE_AGY_LOGIN=error
+  run_wrapper check
+  assert_eq 0 "$RC" "check should succeed"
+  assert_contains "$OUT" '"auth": "oauth"' "an exit other than 0 or 1 falls back to the folder check"
+  assert_not_contains "$OUT" "example.com" "the error text must not reach the JSON"
+  assert_not_contains "$ERR" "example.com" "nor stderr"
+}
+
+t_check_auth_falls_back_on_timeout() {
+  unset ANTIGRAVITY_API_KEY
+  export FAKE_AGY_LOGIN=out FAKE_AGY_LOGIN_LOG="$SANDBOX/login.log"
+  # Stands in for coreutils timeout when the limit runs out: exit 124, and
+  # agy never answers.
+  cat > "$SANDBOX/bin/timeout" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$1" > "$FAKE_TIMEOUT_LOG"
+exit 124
+STUB
+  chmod +x "$SANDBOX/bin/timeout"
+  export FAKE_TIMEOUT_LOG="$SANDBOX/timeout.log"
+  run_wrapper check
+  assert_eq 0 "$RC" "check should succeed"
+  assert_eq "10s" "$(cat "$FAKE_TIMEOUT_LOG" 2>/dev/null)" "the status check runs under a time limit"
+  assert_eq "" "$(login_log)" "the stub stood in for the whole run"
+  assert_contains "$OUT" '"auth": "oauth"' "a timeout falls back to the folder check"
+}
+
+t_check_auth_prefers_api_key() {
+  export FAKE_AGY_LOGIN=out FAKE_AGY_LOGIN_LOG="$SANDBOX/login.log"
+  run_wrapper check
+  assert_contains "$OUT" '"auth": "api-key"' "ANTIGRAVITY_API_KEY still comes first"
+  assert_eq "" "$(login_log)" "and agy is not asked"
+}
+
+t_check_probes_agy_help_once() {
+  # The status check runs inside $(...). Filling the help cache there would
+  # leave the parent's empty, and every capability probe after it would spawn
+  # `agy --help` again.
+  unset ANTIGRAVITY_API_KEY
+  mv "$SANDBOX/bin/agy" "$SANDBOX/bin/agy-real"
+  cat > "$SANDBOX/bin/agy" <<STUB
+#!/usr/bin/env bash
+case "\${1:-}" in --help|-h) echo probe >> "$SANDBOX/help-count" ;; esac
+exec bash "$SANDBOX/bin/agy-real" "\$@"
+STUB
+  chmod +x "$SANDBOX/bin/agy"
+  run_wrapper check
+  assert_contains "$OUT" '"auth": "oauth"' "the status check ran"
+  assert_eq 1 "$(wc -l 2>/dev/null < "$SANDBOX/help-count" | tr -d ' ')" \
+    "check probes agy --help once"
+}
+
+t_calls_keep_the_cheap_auth_check() {
+  # require_ready runs before every call; it must not spend half a second on
+  # `agy login --status` each time.
+  unset ANTIGRAVITY_API_KEY
+  export FAKE_AGY_LOGIN=out FAKE_AGY_LOGIN_LOG="$SANDBOX/login.log"
+  run_wrapper ask "hi"
+  assert_eq 0 "$RC" "a call with agy's folder present goes ahead"
+  assert_eq "" "$(login_log)" "a call never runs agy login --status"
+}
+
+t_calls_point_at_agy_login_when_signed_out() {
+  unset ANTIGRAVITY_API_KEY
+  rm -rf "$AGY_HOME"
+  run_wrapper ask "hi"
+  assert_eq 1 "$RC" "a call without sign-in fails"
+  assert_contains "$ERR" "not authenticated" "and says why"
+  assert_contains "$ERR" '`agy login`' "the hint names agy login"
+  assert_contains "$ERR" "ANTIGRAVITY_API_KEY" "and the API key"
+}
+
 # ------------------------------------------------------------ file map ----
 # agy gives a headless run only view_file. The map is how a model finds files.
 t_offload_writes_a_file_map() {
@@ -2730,6 +2840,15 @@ it "check: emits valid JSON"                            t_check_output_is_valid_
 it "check: reports offload capabilities"                t_check_reports_offload_capabilities
 it "check: no offload on old builds"                    t_check_reports_offload_unavailable_on_old_builds
 it "check: no offload without deny rules"               t_check_reports_offload_unavailable_without_deny_rules
+it "check: auth asks agy login --status when signed in" t_check_auth_asks_agy_when_signed_in
+it "check: auth is missing after agy logout"            t_check_auth_missing_after_logout
+it "check: auth falls back on builds without login"     t_check_auth_falls_back_without_login_cmd
+it "check: auth falls back when the check errors"       t_check_auth_falls_back_when_status_errors
+it "check: auth falls back when the check hangs"        t_check_auth_falls_back_on_timeout
+it "check: ANTIGRAVITY_API_KEY still comes first"       t_check_auth_prefers_api_key
+it "check: probes agy --help once"                      t_check_probes_agy_help_once
+it "calls: keep the cheap auth check"                   t_calls_keep_the_cheap_auth_check
+it "calls: point at agy login when not signed in"       t_calls_point_at_agy_login_when_signed_out
 it "review: requires a diff"                            t_review_requires_a_diff
 it "review: honours --model"                            t_review_accepts_model_flag
 it "review: diff goes in as context, not argv"           t_review_sends_the_diff_as_context_not_argv

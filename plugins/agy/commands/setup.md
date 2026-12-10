@@ -25,9 +25,15 @@ Then interpret the JSON output:
     `/agy-bridge:models` will all fail until `agy` is installed.
 
 - If `installed: true` but `auth: missing`, tell the user to either:
-  - run `!agy` once interactively to complete OAuth (cached in the system
-    keyring), **or**
+  - run `!agy login` to sign in (`!agy login --no-browser` over SSH, which
+    prints a URL and asks for the code instead of opening a browser); on
+    builds older than 1.5.28, which have no `login`, run `!agy` once
+    interactively instead, **or**
   - export `ANTIGRAVITY_API_KEY` in their shell rc and reload it.
+
+  On agy 1.5.28 and later, `auth` comes from `agy login --status`, so it also
+  reads `missing` after an `agy logout`. On older builds, or when that command
+  errors or hangs, it only checks that agy's settings folder exists.
 
 - If `installed: true` and `auth` is `api-key` or `oauth`, report that
   everything is ready — one short status line is enough.
