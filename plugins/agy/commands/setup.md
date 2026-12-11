@@ -42,7 +42,7 @@ Then interpret the JSON output:
 
 The check also reports what the installed `agy` build supports:
 
-- `nativeModelFlag: true` — `agy` has its own `--model` flag, so `/agy:*`
+- `nativeModelFlag: true` — `agy` has its own `--model` flag, so `/agy-bridge:*`
   model selection is a plain flag pass-through and never touches the user's
   `settings.json`. This is the normal, preferred path.
 - `nativeModelFlag: false` — an older build. Model selection still works, but

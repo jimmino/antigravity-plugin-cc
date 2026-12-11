@@ -30,7 +30,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" models --refresh
 ## Notes
 
 - The list comes from `agy models`, cached for an hour. A model that appears
-  here can be passed to any `/agy:*` command as `--model <id>`.
+  here can be passed to any `/agy-bridge:*` command as `--model <id>`.
 - Built-in aliases (`fast`, `balanced`, `deep`, `hydrogen`, `neon`, `carbon`, `flash`, `pro`, `sonnet`,
   `opus`, …) name a *family and effort*, not a version — they resolve against
   whatever this list currently contains. They skip preview and experimental

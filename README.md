@@ -464,7 +464,7 @@ you want the wrapper to copy it next to your project.
 Under the hood, the plugin is a thin wrapper around your local `agy` install:
 
 ```
-Claude Code  →  /agy:*  →  agy-run.sh  →  agy -p "..."
+Claude Code  →  /agy-bridge:*  →  agy-run.sh  →  agy -p "..."
 Claude Code  →  agy-bridge:runner subagent  →  agy-run.sh  →  agy -p "..."   (programmatic callers)
 ```
 
@@ -587,6 +587,19 @@ argument-injection safety, the image-path hardening, and both directions of
 the Claude Code bridge: the flags each mode hands `claude`, and how the
 launcher finds the installed plugin.
 
+`plugins/agy/evals/` holds a second suite, for `claude plugin eval`. It
+checks how Claude uses the offloading doctrine: when it offloads, how it
+writes the prompt, and what it does with the answer. It uses the same fake
+`agy`, but every agent turn runs on your Claude login, and it needs the eval
+sandbox, so run it from Linux, macOS or WSL:
+
+```bash
+bash plugins/agy/evals/run.sh
+```
+
+[`plugins/agy/evals/README.md`](plugins/agy/evals/README.md) covers the
+setup and lists the cases.
+
 ## FAQ
 
 ### Do I need an Antigravity subscription?
@@ -634,9 +647,9 @@ does the same thing for Codex. This plugin is intentionally smaller.
 This repository is a fork of
 [`simplybychris/antigravity-plugin-cc`](https://github.com/simplybychris/antigravity-plugin-cc)
 by [simplybychris](https://detechtive.pl), who wrote the original plugin.
-The install instructions above point at this fork; everything else is
-upstream's work plus the 0.5.0 changes listed in the
-[changelog](./CHANGELOG.md).
+Releases up to 0.4.1 are upstream's work. Releases from 0.5.0 on were made
+in this fork, and the [changelog](./CHANGELOG.md) lists what each one
+changed. The install instructions above point at this fork.
 
 ## License
 

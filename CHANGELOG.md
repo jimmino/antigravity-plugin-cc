@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The `help` output, the `/agy-bridge:help` description, `/agy-bridge:models`,
+  `/agy-bridge:setup` and the README diagram still said `/agy:*`, the command
+  prefix from before the 0.10.0 rename. They now say `/agy-bridge:*`.
+- The README's Upstream section said everything but the 0.5.0 changes was
+  upstream's work. It now says releases up to 0.4.1 are upstream's and
+  0.5.0 on were made in this fork.
+
+### Added
+- ARCHITECTURE.md and the README's Development section describe the
+  `claude plugin eval` suite in `plugins/agy/evals/`: what it checks and how
+  to run it.
+
 ## [0.13.4] - 2026-12-10
 
 ### Fixed
