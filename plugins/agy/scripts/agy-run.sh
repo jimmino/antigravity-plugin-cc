@@ -3174,7 +3174,7 @@ cmd_profile() {
 
 cmd_help() {
   cat <<'HELP'
-/agy:* commands (Claude Code plugin for the Antigravity CLI)
+/agy-bridge:* commands (Claude Code plugin for the Antigravity CLI)
 
 Slash commands
   /agy-bridge:setup                            Verify agy install + auth. Offers install if missing.

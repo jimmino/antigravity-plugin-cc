@@ -29,6 +29,12 @@ see the [README](README.md); for what the listing shows, see
   PowerShell front end for Windows, and the `SKILL.md` template that tells
   `agy` how to call it. The launcher runs `agy-run.sh ask-claude` from the
   installed plugin version, so its own path never changes.
+- `evals/` — cases for `claude plugin eval` that check how Claude follows
+  the `agy-bridge:offloading` doctrine. Each case is a folder with a
+  `case.yaml` and a `scaffold.sh`, named by what it checks: `route-*` (offload
+  or not), `shape-*` (how the prompt is written), `result-*` (what Claude does
+  with the answer), `safety-*` (what must never reach agy) and `positive-*`
+  (offloads that should happen).
 
 Tests for the wrapper live in [`tests/`](tests) at the repo root:
 
@@ -38,6 +44,18 @@ bash tests/run-tests.sh
 
 They are hermetic: a throwaway `HOME`, a fake `agy` and a fake `claude` in
 `tests/fixtures/`, no network and no quota spend.
+
+The evals test Claude's behaviour, not the wrapper. They use the same fake
+`agy`, so they spend no Antigravity quota, but every agent turn runs on your
+Claude login:
+
+```bash
+bash plugins/agy/evals/run.sh
+```
+
+`claude plugin eval` needs its sandbox, so run them from Linux, macOS or WSL,
+not from Windows. [`plugins/agy/evals/README.md`](plugins/agy/evals/README.md)
+covers the setup, the cases and the grader conventions.
 
 ## Model selection
 
