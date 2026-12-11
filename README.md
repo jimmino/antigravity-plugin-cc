@@ -41,8 +41,10 @@ just Bash and `agy`.
   inside `agy` (the Google plan).
 - **`/agy-bridge:profile [show|claude|gemini]`** — which model each command uses when
   you give no `--model`. `claude` moves the work onto `agy`'s Claude models.
-- **`/agy-bridge:stats [--days N | --all]`** — runs and tokens per model, split
-  between the Google plan and your Claude plan.
+- **`/agy-bridge:stats [--days N | --all] [--no-quota]`** — runs and tokens
+  per model, split between the Google plan and your Claude plan. Below that,
+  the Google plan quota left per model group, weekly and per 5 hours, live
+  from `agy usage` (agy 1.5.22 and later). `--no-quota` leaves that part out.
 - **`/agy-bridge:bridge [status|install|uninstall]`** — the other direction: `agy`
   drives and Claude Code does the work. Installs a launcher at a fixed path
   that `agy` can call, and an `ask-claude` skill that tells `agy` how.
@@ -250,7 +252,8 @@ an explicit `--model` are never swapped.
 
 When a Claude model runs out of capacity or quota, the offload path tries the
 other Claude family, then the `deep` tier, then `balanced`, and says so. It never falls back to
-the `claude` CLI. `/agy-bridge:stats` shows how the work split between the two plans.
+the `claude` CLI. `/agy-bridge:stats` shows how the work split between the two
+plans, and how much of the Google plan's Claude quota is left.
 
 What it cannot do:
 

@@ -1493,13 +1493,14 @@ _ledger_add() {
 }
 
 cmd_stats() {
-  local days=30
+  local days=30 quota=1
   while [ $# -gt 0 ]; do
     case "$1" in
       --days)   if [ $# -ge 2 ]; then days="$2"; shift 2; else days=""; shift; fi ;;
       --days=*) days="${1#--days=}"; shift ;;
       --all)    days=0; shift ;;
-      -h|--help) echo "usage: agy-run.sh stats [--days N | --all]" >&2; return 0 ;;
+      --no-quota) quota=0; shift ;;
+      -h|--help) echo "usage: agy-run.sh stats [--days N | --all] [--no-quota]" >&2; return 0 ;;
       *) echo "error: unknown flag for stats: '$1'" >&2; exit 64 ;;
     esac
   done
@@ -1507,6 +1508,16 @@ cmd_stats() {
     ''|*[!0-9]*) echo "error: --days takes a whole number" >&2; exit 64 ;;
   esac
   days=$(( 10#$days ))   # "080" would otherwise read as octal
+  _stats_ledger "$days"
+  if [ "$quota" = "1" ]; then
+    echo
+    _stats_quota
+  fi
+}
+
+# What this plugin's own runs spent, from the ledger.
+_stats_ledger() {
+  local days="$1"
   if [ "${AGY_LEDGER:-1}" = "0" ]; then
     echo "The usage ledger is off (AGY_LEDGER=0)."
     return 0
@@ -1553,6 +1564,120 @@ cmd_stats() {
       printf "\nNot counted: the tokens this Claude Code session spends to write each prompt\n"
       printf "and read each answer. A run that ends \"failed\" still spent its tokens.\n"
     }'
+}
+
+# What the plan has left, as agy reports it. The ledger counts only this
+# plugin's runs, and the same quota also pays for agy in a terminal, the
+# Antigravity App and the IDE extensions. `agy usage` (agy 1.5.22 and later)
+# asks the quota service without starting a model, so it spends nothing.
+#
+# Only group names, windows, numbers and reset times are read. agy's stderr
+# is dropped and no other field is passed on: a sign-in error may name the
+# account's email address.
+AGY_USAGE_TIMEOUT="${AGY_USAGE_TIMEOUT:-20}"
+
+agy_supports_usage_cmd() {
+  _agy_help_has '^[[:space:]]*usage([[:space:]]|$)'
+}
+
+_stats_quota() {
+  local path out="" rc=0
+  echo "Plan quota left (live from \`agy usage\`):"
+  path="$(find_agy 2>/dev/null || true)"
+  if [ -z "$path" ]; then
+    echo "  agy is not installed."
+    return 0
+  fi
+  _agy_help_load
+  if ! agy_supports_usage_cmd; then
+    echo "  Needs agy 1.5.22 or later. Run \`agy update\`."
+    return 0
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "  Needs python3 to read \`agy usage --json\`."
+    return 0
+  fi
+  # stdin from /dev/null: a build that wanted to sign in first must not sit
+  # waiting for input.
+  if command -v timeout >/dev/null 2>&1; then
+    out="$(timeout "${AGY_USAGE_TIMEOUT}s" "$path" usage --json </dev/null 2>/dev/null)" || rc=$?
+  else
+    out="$("$path" usage --json </dev/null 2>/dev/null)" || rc=$?
+  fi
+  if [ "$rc" -eq 124 ]; then
+    echo "  \`agy usage\` gave no answer within ${AGY_USAGE_TIMEOUT}s."
+    return 0
+  elif [ "$rc" -ne 0 ]; then
+    echo "  \`agy usage\` failed (exit $rc). Run it in a terminal to see why."
+    return 0
+  fi
+  AGY_USAGE_JSON="$out" python3 - <<'PY' || echo "  \`agy usage --json\` returned no quota data. Run \`agy usage\` to see why."
+import json, os, sys
+from datetime import datetime, timezone
+sys.stdout.reconfigure(newline="\n")
+
+def clean(v, limit=40):
+    s = "".join(c for c in str(v) if c.isprintable()).strip()
+    return s[:limit] or "?"
+
+def number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+try:
+    doc = json.loads(os.environ.get("AGY_USAGE_JSON", ""))
+except ValueError:
+    sys.exit(1)
+if not isinstance(doc, dict) or doc.get("status", "SUCCESS") != "SUCCESS":
+    sys.exit(1)
+data = (doc.get("command") or {}).get("data") or {}
+groups = data.get("groups") if isinstance(data, dict) else None
+if not isinstance(groups, list):
+    sys.exit(1)
+
+now = datetime.now(timezone.utc)
+rows = []
+for group in groups:
+    if not isinstance(group, dict):
+        continue
+    name = clean(group.get("name") or "?")
+    for bucket in group.get("buckets") or []:
+        if not isinstance(bucket, dict):
+            continue
+        window = clean(bucket.get("window") or bucket.get("name") or bucket.get("id") or "?", 24)
+        frac, amount = bucket.get("remaining_fraction"), bucket.get("remaining_amount")
+        if number(frac):
+            left = "%.1f%%" % (max(0.0, min(1.0, float(frac))) * 100)
+        elif number(amount):
+            left = "%d left" % amount
+        else:
+            left = "unknown"
+        reset = ""
+        stamp = bucket.get("reset_time")
+        if isinstance(stamp, str) and stamp:
+            try:
+                when = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+                secs = int((when - now).total_seconds())
+                at = when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                if secs <= 0:
+                    reset = "reset due " + at
+                else:
+                    days, rest = divmod(secs, 86400)
+                    hours, rest = divmod(rest, 3600)
+                    mins = rest // 60
+                    span = "%dd %dh" % (days, hours) if days else ("%dh %dm" % (hours, mins) if hours else "%dm" % mins)
+                    reset = "resets in %s (%s)" % (span, at)
+            except ValueError:
+                reset = "resets " + clean(stamp)
+        rows.append((name, window, left, reset))
+if not rows:
+    sys.exit(1)
+
+w = [max(len(r[i]) for r in rows) for i in range(3)]
+for r in rows:
+    print(("  %-*s  %-*s  %*s  %s" % (w[0], r[0], w[1], r[1], w[2], r[2], r[3])).rstrip())
+PY
 }
 
 # =============================================================== offload ====
@@ -3193,7 +3318,9 @@ Slash commands
   /agy-bridge:profile [show|claude|gemini]     Which model each task uses by default. `claude`
                                         runs the work on agy's Claude models, so it uses
                                         the Google plan's quota, not your Claude plan.
-  /agy-bridge:stats [--days N | --all]         Runs and tokens per model: Google plan vs Claude plan.
+  /agy-bridge:stats [--days N | --all] [--no-quota]
+                                        Runs and tokens per model: Google plan vs Claude
+                                        plan, then the plan quota agy reports as left.
   /agy-bridge:bridge [status|install|uninstall]
                                         Let agy hand tasks to Claude Code: a launcher at a
                                         fixed path, offered to agy as its ask-claude skill.
@@ -3277,7 +3404,10 @@ Profiles (which model a task uses without --model)
 Usage ledger
   Each agy and claude run adds one line to ${AGY_LEDGER_FILE}:
   time, model, seconds, tokens, outcome. Never a prompt or an answer.
-  /agy-bridge:stats sums it. AGY_LEDGER=0 turns it off.
+  /agy-bridge:stats sums it. AGY_LEDGER=0 turns it off. Below the sums,
+  stats shows what the plan has left per model group, from \`agy usage\`
+  (agy 1.5.22 and later). That quota also pays for agy in a terminal, the
+  Antigravity App and the IDE extensions. --no-quota skips it.
 
 The reverse bridge (agy drives Claude Code)
   \`/agy-bridge:bridge install\` writes a launcher that agy calls at a fixed path:
@@ -3293,8 +3423,8 @@ Underlying CLI
   --conversation, --dangerously-skip-permissions, -i/--prompt-interactive,
   --log-file, -p/--print, --print-timeout, --sandbox.
 
-  Subcommands: agents, changelog, help, install, mcp, models, plugin/plugins,
-  remote-control, update.
+  Subcommands: acp, agents, changelog, conversations, help, install, login,
+  logout, mcp, models, plugin/plugins, remote-control, update, usage.
 HELP
 }
 

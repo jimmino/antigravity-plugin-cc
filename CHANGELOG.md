@@ -16,6 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   0.5.0 on were made in this fork.
 
 ### Added
+- `/agy-bridge:stats` shows the Google plan quota left, live from
+  `agy usage --json` (agy 1.5.22 and later), under the ledger sums. Each
+  model group gets one line per window (weekly, 5 hours) with the share
+  left and when it resets. The ledger counts only this plugin's runs, and
+  the same quota also pays for agy in a terminal, the Antigravity App and
+  the IDE extensions. The call starts no model and spends no quota. It runs
+  under a 20-second limit (`AGY_USAGE_TIMEOUT`). `--no-quota` skips it. An
+  older agy, a failed call or unreadable output each print one line, and
+  stats still succeeds. Only group names, windows, numbers and reset times
+  are read. agy's stderr is dropped, because a sign-in error can name the
+  account's email address.
 - ARCHITECTURE.md and the README's Development section describe the
   `claude plugin eval` suite in `plugins/agy/evals/`: what it checks and how
   to run it.
@@ -26,11 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.agents/` customizations, and plugins. The reverse bridge section now
   says that the App is offered the `ask-claude` skill too, under its own
   permission settings rather than the CLI's allow rules. Checked against
-  agy 1.5.29: no wrapper change was needed.
+  agy 1.5.29: the plugin works with it unchanged.
 
 ### Changed
 - The README's Requirements say to sign in with `agy login`, as
   `/agy-bridge:setup` has since 0.13.4, not with one interactive run of `agy`.
+- The `help` output lists agy 1.5.29's subcommands, adding `acp`,
+  `conversations`, `login`, `logout` and `usage`.
 
 ## [0.13.4] - 2026-12-10
 

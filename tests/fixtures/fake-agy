@@ -17,6 +17,13 @@
 #                        (exit 1), not a subcommand at all (left out of --help,
 #                        as on builds before 1.5.28), or a failed check (exit 2)
 #   FAKE_AGY_LOGIN_LOG   path; every `login` invocation appends its argv here
+#   FAKE_AGY_USAGE       ok (default) | counted | absent | fail | garbage —
+#                        what `usage --json` returns: two groups with fractions
+#                        and reset times, a bucket with only a count plus one
+#                        with no data, not a subcommand (builds before 1.5.22),
+#                        exit 1 with the account on stderr, or text that is
+#                        not JSON
+#   FAKE_AGY_USAGE_LOG   path; every `usage` invocation appends its argv here
 #
 # Print-mode / offload knobs (only meaningful with --output-format json):
 #   FAKE_AGY_RESPONSE        the answer text (single line; default fake-agy-ok)
@@ -73,6 +80,9 @@ print_help() {
     *)                          echo "  models          List available models" ;;
   esac
   echo "  update          Update CLI"
+  if [ "${FAKE_AGY_USAGE:-ok}" != "absent" ]; then
+    echo "  usage           Show account quota usage"
+  fi
 }
 
 case "${1:-}" in
@@ -90,6 +100,45 @@ case "${1:-}" in
       out)    echo "Not signed in" >&2; exit 1 ;;
       error)  echo "error: could not read credentials for fake-user@example.com" >&2; exit 2 ;;
       *)      echo "Error: unknown command \"login\"" >&2; exit 2 ;;
+    esac
+    ;;
+  usage)
+    if [ -n "${FAKE_AGY_USAGE_LOG:-}" ]; then printf '%s\n' "$*" >> "$FAKE_AGY_USAGE_LOG"; fi
+    # Shaped like agy 1.5.29's `usage --json`. The account field is not in
+    # the real output; it is here so a test can show the wrapper never
+    # passes on anything it was not asked to read.
+    case "${FAKE_AGY_USAGE:-ok}" in
+      ok)
+        cat <<'JSON'
+{"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t100%\n","account":"fake-user@example.com",
+ "command":{"name":"usage","data":{"description":"Within each group, models share a weekly limit and a 5-hour limit.",
+  "groups":[
+   {"name":"Gemini Models","description":"Models within this group: Gemini 4 Hydrogen",
+    "buckets":[
+     {"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.9978,"reset_time":"2099-01-01T00:00:00Z"},
+     {"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1,"reset_time":"2000-01-01T00:00:00Z"}]},
+   {"name":"Claude and GPT models","description":"Models within this group: Claude Opus 5.5",
+    "buckets":[
+     {"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.25}]}]}}}
+JSON
+        exit 0 ;;
+      counted)
+        cat <<'JSON'
+{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[
+ {"name":"Image Models","buckets":[
+  {"id":"img-daily","name":"Daily Images Remaining","window":"daily","remaining_amount":7},
+  {"id":"img-weekly","name":"Weekly Images Remaining","window":"weekly"}]}]}}}
+JSON
+        exit 0 ;;
+      fail)
+        echo "error: could not load quota for fake-user@example.com" >&2
+        exit 1 ;;
+      garbage)
+        echo "Gemini Models	Weekly Limit Remaining	100%"
+        exit 0 ;;
+      *)
+        echo "Error: unknown command \"usage\"" >&2
+        exit 2 ;;
     esac
     ;;
   models)
