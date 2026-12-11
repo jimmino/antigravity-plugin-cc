@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The README FAQ "Which model did my alias actually use?" showed `deep`
+  resolving to `gemini-3.1-pro-high`, the "newest Pro". `deep` tries Carbon
+  first since 0.11.0, so the example now shows the line the wrapper prints
+  on agy 1.5.29: `deep -> gemini-4-carbon-high (Gemini 4 Carbon (High))`.
+
 ## [0.14.0] - 2026-12-11
 
 ### Fixed
