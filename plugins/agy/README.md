@@ -34,7 +34,7 @@ This plugin works in **Claude Code only**. It runs a Bash wrapper and the
   your conversation, through a fresh `claude -p` or through `agy`.
 - `/agy-bridge:image <description>` — generate an image with `agy`.
 - `/agy-bridge:profile`, `/agy-bridge:stats`, `/agy-bridge:help` — choose the default models, see
-  runs and tokens per plan, list every command.
+  runs and tokens per plan and the Google plan quota left, list every command.
 - `/agy-bridge:bridge` — let `agy` hand tasks back to Claude Code.
 
 The plugin also has two subagents, `agy-bridge:runner` and `agy-bridge:offload`, and the

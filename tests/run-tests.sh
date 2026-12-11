@@ -58,6 +58,7 @@ JSON
   unset FAKE_AGY_DENIED_COMMAND FAKE_AGY_DENIED_URL FAKE_AGY_STDERR FAKE_AGY_FAIL_MODELS FAKE_AGY_ARGV_APPEND 2>/dev/null || true
   unset FAKE_AGY_CTX_COPY FAKE_CLAUDE_PWD FAKE_TIMEOUT_LOG 2>/dev/null || true
   unset FAKE_AGY_MAP_COPY FAKE_AGY_FAIL_MESSAGE FAKE_AGY_LOGIN FAKE_AGY_LOGIN_LOG 2>/dev/null || true
+  unset FAKE_AGY_USAGE FAKE_AGY_USAGE_LOG AGY_USAGE_TIMEOUT 2>/dev/null || true
   # The profile, the config file and the usage ledger all live under the
   # sandbox, so a developer's own profile never steers a test.
   unset AGY_PROFILE AGY_CONFIG_FILE AGY_LEDGER AGY_LEDGER_FILE AGY_OFFLOAD_MAP_MAX XDG_STATE_HOME 2>/dev/null || true
@@ -2714,6 +2715,80 @@ t_stats_rejects_bad_days() {
   assert_eq 64 "$RC" "--days takes a number"
 }
 
+# ------------------------------------------------------------ plan quota ----
+# `agy usage --json` (agy 1.5.22+) reports what the plan has left. stats shows
+# it under the ledger sums; it is informational, so no failure of it may fail
+# stats.
+usage_log() { cat "$FAKE_AGY_USAGE_LOG" 2>/dev/null || true; }
+
+t_stats_shows_plan_quota() {
+  export FAKE_AGY_USAGE_LOG="$SANDBOX/usage.log"
+  run_wrapper stats
+  assert_eq 0 "$RC" "stats should succeed"
+  assert_eq "usage --json" "$(usage_log)" "stats asks agy usage for JSON"
+  assert_contains "$OUT" "No runs recorded yet" "the ledger part still comes first"
+  assert_contains "$OUT" 'Plan quota left (live from `agy usage`):' "the quota has its own heading"
+  assert_contains "$OUT" "Gemini Models" "each group is named"
+  assert_contains "$OUT" "Claude and GPT models" "every group is listed"
+  assert_contains "$OUT" "99.8%" "the fraction becomes a percentage"
+  assert_contains "$OUT" "25.0%" "for every bucket"
+  assert_contains "$OUT" "resets in " "a future reset reads as time left"
+  assert_contains "$OUT" "(2099-01-01 00:00 UTC)" "with the time itself"
+  assert_contains "$OUT" "reset due 2000-01-01 00:00 UTC" "a reset in the past is not shown as time left"
+  assert_not_contains "$OUT" "example.com" "nothing but the quota fields is passed on"
+  assert_not_contains "$OUT" "Within each group" "agy's prose stays out"
+}
+
+t_stats_quota_handles_counts_and_gaps() {
+  export FAKE_AGY_USAGE=counted
+  run_wrapper stats
+  assert_eq 0 "$RC" "stats should succeed"
+  assert_contains "$OUT" "7 left" "a counted bucket shows its count"
+  assert_contains "$OUT" "unknown" "a bucket with no data says so rather than 0%"
+  assert_not_contains "$OUT" "0.0%" "missing data must not read as an empty quota"
+}
+
+t_stats_quota_needs_a_build_with_usage() {
+  export FAKE_AGY_USAGE=absent FAKE_AGY_USAGE_LOG="$SANDBOX/usage.log"
+  run_wrapper stats
+  assert_eq 0 "$RC" "an old agy must not fail stats"
+  assert_contains "$OUT" "Needs agy 1.5.22 or later" "the user is told why"
+  assert_eq "" "$(usage_log)" "a build whose --help lists no usage is never asked"
+}
+
+t_stats_quota_failure_stays_one_line() {
+  export FAKE_AGY_USAGE=fail
+  run_wrapper stats
+  assert_eq 0 "$RC" "a failed quota check must not fail stats"
+  assert_contains "$OUT" '`agy usage` failed (exit 1)' "the failure is reported"
+  assert_not_contains "$OUT" "example.com" "agy's error, which names the account, is dropped"
+  assert_not_contains "$ERR" "example.com" "on both streams"
+}
+
+t_stats_quota_rejects_non_json() {
+  export FAKE_AGY_USAGE=garbage
+  run_wrapper stats
+  assert_eq 0 "$RC" "unreadable output must not fail stats"
+  assert_contains "$OUT" "returned no quota data" "the user is told"
+}
+
+t_stats_no_quota_skips_agy() {
+  export FAKE_AGY_USAGE_LOG="$SANDBOX/usage.log"
+  run_wrapper stats --no-quota
+  assert_eq 0 "$RC" "stats --no-quota should succeed"
+  assert_not_contains "$OUT" "Plan quota" "the quota part is left out"
+  assert_eq "" "$(usage_log)" "and agy is not asked"
+}
+
+t_stats_quota_has_a_time_limit() {
+  install_fake_timeout
+  run_wrapper stats
+  assert_eq "20s" "$(cat "$FAKE_TIMEOUT_LOG" 2>/dev/null)" "agy usage runs under a limit"
+  export AGY_USAGE_TIMEOUT=5
+  run_wrapper stats
+  assert_eq "5s" "$(cat "$FAKE_TIMEOUT_LOG" 2>/dev/null)" "AGY_USAGE_TIMEOUT sets it"
+}
+
 # ------------------------------------------------- plugin shape: agents ----
 t_agents_run_on_the_cheapest_claude_model() {
   # A subagent that only forwards one wrapper call spends the user's Claude
@@ -3002,6 +3077,13 @@ it "ledger: records claude runs with their cost"            t_ledger_records_cla
 it "ledger: AGY_LEDGER=0 turns it off"                      t_ledger_can_be_turned_off
 it "stats: splits the Google and Claude plans"              t_stats_splits_google_and_claude_plans
 it "stats: rejects a bad --days"                            t_stats_rejects_bad_days
+it "stats: shows the plan quota from agy usage"             t_stats_shows_plan_quota
+it "stats: quota shows counts and gaps honestly"            t_stats_quota_handles_counts_and_gaps
+it "stats: quota needs a build with usage"                  t_stats_quota_needs_a_build_with_usage
+it "stats: a failed quota check stays one line"             t_stats_quota_failure_stays_one_line
+it "stats: quota output that is not JSON"                   t_stats_quota_rejects_non_json
+it "stats: --no-quota skips agy usage"                      t_stats_no_quota_skips_agy
+it "stats: agy usage runs under a time limit"               t_stats_quota_has_a_time_limit
 it "shape: agents run on haiku"                             t_agents_run_on_the_cheapest_claude_model
 
 printf '\n'
