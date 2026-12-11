@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11
+
 ### Fixed
 - The `help` output, the `/agy-bridge:help` description, `/agy-bridge:models`,
   `/agy-bridge:setup` and the README diagram still said `/agy:*`, the command
