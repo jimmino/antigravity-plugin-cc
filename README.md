@@ -61,9 +61,14 @@ just Bash and `agy`.
 - **Claude Code** with plugin-marketplace support
   (`/plugin marketplace add …`).
 - **Antigravity CLI (`agy`)** installed locally. `/agy-bridge:setup` can install it
-  on first run.
-- **Auth** for `agy`: either OAuth cached in the system keyring (after one
-  interactive run of `agy`) or `ANTIGRAVITY_API_KEY` exported in your shell.
+  on first run. The Antigravity App, the IDE extensions and Antigravity in
+  the Gemini app do not replace it; see the
+  [FAQ](#does-the-plugin-use-the-antigravity-app-or-antigravity-in-the-gemini-app).
+- **Auth** for `agy`: either OAuth cached in the system keyring or
+  `ANTIGRAVITY_API_KEY` exported in your shell. Sign in with `agy login`
+  (agy 1.5.28 and later; on older builds, run `agy` once interactively).
+  Google's docs say one sign-in carries across the Antigravity App, the CLI
+  and the IDE extensions.
 - **Bash** and **git** in `PATH`. macOS, Linux, WSL, or Windows via Git Bash.
 
 ## Install
@@ -277,10 +282,11 @@ answer back. Install it once from Claude Code:
 
 That writes an `ask-claude` skill into `agy`'s machine-wide customization
 folder, `~/.gemini/config/skills/ask-claude/`, so every `agy` session is
-offered it. The skill's `scripts/ask-claude` launcher is the fixed path `agy`
-calls. The plugin's own scripts move to a new folder with every release; the
-launcher does not, and it runs whichever plugin version Claude Code has
-installed. On Windows a `scripts/ask-claude.ps1` sits next to it, because `agy`
+offered it. Google's docs say the Antigravity App and the IDE extensions read
+the same folder, so they are offered it too. The skill's `scripts/ask-claude`
+launcher is the fixed path `agy` calls. The plugin's own scripts move to a new
+folder with every release; the launcher does not, and it runs whichever plugin
+version Claude Code has installed. On Windows a `scripts/ask-claude.ps1` sits next to it, because `agy`
 runs commands through PowerShell there and `bash` on `PATH` is usually WSL's.
 
 `agy` then runs, for example:
@@ -310,7 +316,10 @@ pwsh -NoProfile -File C:\Users\you\.gemini\config\skills\ask-claude\scripts\ask-
   `~/.gemini/antigravity-cli/settings.json`. One ends in `--read-only`, the
   other in `--allow-write`, and because `agy` matches the start of the
   command, the read-only rule never covers a write run. Add only the first,
-  and `agy` still asks you before each run that may change files.
+  and `agy` still asks you before each run that may change files. These
+  rules live in the CLI's settings. The Antigravity App applies its own
+  permission settings to the same skill, so check those before you let the
+  App run commands without asking.
 
 `/agy-bridge:bridge` on its own reports whether the bridge is installed, which plugin
 version the launcher reaches, and which of the two rules `agy` has. The
@@ -628,6 +637,27 @@ than a fixed version — without it, "newest Pro" would be unauditable.
 
 Yes — the plugin uses your local install. Running `agy` directly in a
 terminal keeps working exactly as before.
+
+### Does the plugin use the Antigravity App or Antigravity in the Gemini app?
+
+No. The plugin runs the `agy` CLI, the only Antigravity surface with a
+headless mode (`agy -p`). The Antigravity App (the desktop app), the IDE
+extensions and the Antigravity space in the Gemini app for Mac give it no
+command line or local API to call, so installing one of them does not
+replace `agy`. According to Google's docs they run the same agent as the CLI
+and share some of its state:
+
+- **Sign-in and quota.** One sign-in covers every surface, and the plugin's
+  runs draw on the same plan quota as your App conversations. `agy usage`
+  shows what is left.
+- **Customizations.** Every surface reads `~/.gemini/config/` and a
+  project's `.agents/` folder, so the reverse bridge's `ask-claude` skill
+  shows up in the App as well. Plugins you install in the App also load in
+  the CLI, and so in this plugin's runs. Offloads still run with writes,
+  commands, MCP tools and URLs denied. Treat a plugin you install in the App
+  as you would one you install in the CLI.
+- **CLI only.** `~/.gemini/antigravity-cli/settings.json`, which holds the
+  bridge's allow rule, and the CLI's terminal preferences.
 
 ### Why do `/agy-bridge:delegate` and `/agy-bridge:research` not use a subagent?
 

@@ -19,6 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ARCHITECTURE.md and the README's Development section describe the
   `claude plugin eval` suite in `plugins/agy/evals/`: what it checks and how
   to run it.
+- A README FAQ entry on Google's Antigravity App, the IDE extensions and
+  Antigravity in the Gemini app for Mac. The plugin still runs the `agy`
+  CLI, the only surface with a headless mode. The entry lists what the App
+  shares with the CLI: sign-in, plan quota, the `~/.gemini/config/` and
+  `.agents/` customizations, and plugins. The reverse bridge section now
+  says that the App is offered the `ask-claude` skill too, under its own
+  permission settings rather than the CLI's allow rules. Checked against
+  agy 1.5.29: no wrapper change was needed.
+
+### Changed
+- The README's Requirements say to sign in with `agy login`, as
+  `/agy-bridge:setup` has since 0.13.4, not with one interactive run of `agy`.
 
 ## [0.13.4] - 2026-12-10
 
