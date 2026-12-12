@@ -11,6 +11,12 @@ Antigravity and want a smooth way to call it from the workflow they already
 have. Intentionally small: no Node runtime, no broker, no review-gate hook —
 just Bash and `agy`.
 
+The same repository also ships **`cc-bridge`**, a native Antigravity plugin
+(`.antigravity-plugin/plugin.json`) for the reverse direction: Antigravity App
+and `agy` CLI offloading deep reasoning, codebase search, git diff reviews,
+parallel fanout, and controlled edits to your local Claude Code CLI (`claude -p`),
+sharing the same usage ledger and `.env*` secret exclusions.
+
 ## What you get
 
 - **`/agy-bridge:setup`** — verify `agy` is installed and authenticated; can install
@@ -105,6 +111,22 @@ curl -fsSL https://antigravity.google/cli/install.sh | bash
 If `agy` is installed but not logged in, run `agy login` in your terminal
 (`agy login --no-browser` over SSH; on builds older than 1.5.28, run `agy` once
 interactively instead) — or export `ANTIGRAVITY_API_KEY`.
+
+### Install in Antigravity (`cc-bridge`, reverse direction)
+
+To drive Claude Code CLI from Antigravity App or `agy` CLI without installing
+the Claude Code plugin first, install this repository as a native Antigravity
+plugin:
+
+```bash
+agy plugin install https://github.com/jimmino/antigravity-plugin-cc
+# or from a local checkout:
+agy plugin install .
+```
+
+Then run `/cc-setup` in Antigravity to verify `claude`, `--restricted`,
+`--json-schema`, `--resume`, and your `agy` `permissions.allow` rules. Make
+sure the standalone `claude` CLI is signed in (`claude auth login`).
 
 ## Usage
 
@@ -275,13 +297,58 @@ its own tools.
 
 ### Let agy hand tasks to Claude Code
 
-Every command above has Claude Code driving `agy`. The reverse bridge lets
-`agy` drive: it hands one task to a fresh, headless Claude Code and gets the
-answer back. Install it once from Claude Code:
+Every command above has Claude Code driving `agy`. There are two ways to run
+the reverse direction (Antigravity App or `agy` CLI driving a fresh, headless
+Claude Code):
+
+#### Option A: Native Antigravity plugin (`cc-bridge`, recommended)
+
+Install this repository directly in Antigravity (`agy plugin install`). It
+bundles a self-contained runner (`scripts/cc-run.sh`, `scripts/cc-run`, and
+`scripts/cc-run.ps1` for Windows PowerShell), eight skills, and two `flash`-tier
+background subagents — with no dependency on Claude Code's plugin cache:
+
+- **`/cc-setup`** — JSON readiness check for `claude` (native or WSL),
+  `--restricted`, `--json-schema`, `--resume`, `python3`, `git`, and `agy`
+  `permissions.allow` rules.
+- **`/cc-offload`** — read-only codebase search/analysis (`Read,Grep,Glob` in
+  plan mode) with tier aliases (`fast` -> `haiku`, `balanced` -> `sonnet`,
+  `deep` -> `opus`), repeatable `--add-dir`, pipe-free `--context-file`
+  (rejecting `.env*`), `--json-schema`, `--resume` / `session_id` telemetry,
+  and optional `--fallback` capacity chain.
+- **`/cc-fanout`** — throttled parallel read-only Claude offload jobs
+  (`--jobs <file.json>` or repeated `--prompt`).
+- **`/cc-review`** — independent review of `git diff HEAD` + untracked files
+  with `.env*` secrets stripped automatically before leaving the machine.
+- **`/cc-second-opinion`** — clean-room read-only Opus diagnosis with
+  confidence, `path:line` evidence, and falsification criteria.
+- **`/cc-delegate`** — controlled write mode (`--allow-write` required as arg
+  #1, explicit `--dir`, `--restricted` fail-closed, and deny list blocking
+  `.agents`, `.gemini`, `.claude`, `.git`, `.husky`, `.vscode`, `.mcp.json`).
+  Never runs shell commands.
+- **`/cc-stats`** — reads the same shared usage ledger
+  (`~/.local/state/agy-plugin/usage.tsv`) plus live `agy usage` quota.
+- **`cc-offloading`**, **`cc-offload` subagent**, and **`cc-coder` subagent** —
+  offload doctrine and `flash`-tier background dispatchers.
+
+All `cc-run` commands enforce `--read-only` or `--allow-write` as argument #1
+so one prefix rule in `permissions.allow` covers all read-only operations while
+keeping writes gated separately. On Windows, native `claude.exe` is used by
+default with optional WSL fallback (`CC_RUNTIME=auto|windows|wsl`).
+
+#### Option B: Standalone reverse bridge from Claude Code (`/agy-bridge:bridge`)
+
+If you already use `agy-bridge` in Claude Code and only want the single
+`ask-claude` skill, install it from Claude Code:
 
 ```text
 /agy-bridge:bridge install
 ```
+
+If the native `cc-bridge` plugin is already installed in
+`~/.gemini/config/plugins/cc-bridge`, `/agy-bridge:bridge status` reports it
+and `/agy-bridge:bridge install` skips writing a duplicate `ask-claude` skill
+unless `--force` is passed.
 
 That writes an `ask-claude` skill into `agy`'s machine-wide customization
 folder, `~/.gemini/config/skills/ask-claude/`, so every `agy` session is
@@ -478,6 +545,7 @@ Under the hood, the plugin is a thin wrapper around your local `agy` install:
 ```
 Claude Code  →  /agy-bridge:*  →  agy-run.sh  →  agy -p "..."
 Claude Code  →  agy-bridge:runner subagent  →  agy-run.sh  →  agy -p "..."   (programmatic callers)
+Antigravity  →  /cc-* or cc-offload/cc-coder  →  cc-run(.ps1)  →  claude -p  (reverse direction)
 ```
 
 The offload commands take a second path through the same wrapper:

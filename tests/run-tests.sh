@@ -10,6 +10,8 @@ set -uo pipefail
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$TESTS_DIR/.." && pwd)"
 WRAPPER="$REPO_ROOT/plugins/agy/scripts/agy-run.sh"
+CC_WRAPPER="$REPO_ROOT/scripts/cc-run.sh"
+CC_LAUNCHER="$REPO_ROOT/scripts/cc-run"
 FIXTURES="$TESTS_DIR/fixtures"
 FILTER="${1:-}"
 
@@ -64,6 +66,7 @@ JSON
   unset AGY_PROFILE AGY_CONFIG_FILE AGY_LEDGER AGY_LEDGER_FILE AGY_OFFLOAD_MAP_MAX XDG_STATE_HOME 2>/dev/null || true
   export AGY_PLUGIN_STATE_DIR="$SANDBOX/state"
   unset FAKE_CLAUDE_ARGV FAKE_CLAUDE_STDIN FAKE_CLAUDE_RESULT FAKE_CLAUDE_ERROR FAKE_CLAUDE_HELP 2>/dev/null || true
+  unset FAKE_CLAUDE_SESSION_ID FAKE_CLAUDE_VERSION CC_RUNTIME CC_BRIDGE_ARGV AGY_CC_PLUGIN_DIR 2>/dev/null || true
   unset AGY_FORCE_LEGACY_MODEL AGY_QUIET AGY_ALLOW_PREVIEW 2>/dev/null || true
   # The bridge installs into HOME and finds the plugin through
   # CLAUDE_CONFIG_DIR, so neither may point at the developer's real ones.
@@ -3085,6 +3088,210 @@ it "stats: quota output that is not JSON"                   t_stats_quota_reject
 it "stats: --no-quota skips agy usage"                      t_stats_no_quota_skips_agy
 it "stats: agy usage runs under a time limit"               t_stats_quota_has_a_time_limit
 it "shape: agents run on haiku"                             t_agents_run_on_the_cheapest_claude_model
+
+# ============================================================= cc-bridge ==
+run_cc() {
+  local out_f err_f
+  out_f="$SANDBOX/out"
+  err_f="$SANDBOX/err"
+  RC=0
+  bash "$CC_WRAPPER" "$@" >"$out_f" 2>"$err_f" || RC=$?
+  OUT="$(cat "$out_f")"
+  ERR="$(cat "$err_f")"
+}
+
+t_cc_check_emits_valid_json() {
+  install_fake_claude
+  run_cc --read-only check
+  assert_eq 0 "$RC" "cc check should succeed when claude is installed"
+  echo "$OUT" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['installed'] is True and d['supports']['restricted'] is True and d['supports']['json_schema'] is True and d['supports']['resume'] is True" \
+    || fail_msg "cc check JSON missing expected fields: $OUT"
+}
+
+t_cc_offload_runs_read_only_with_tiers() {
+  install_fake_claude
+  export FAKE_CLAUDE_RESULT="found at foo.py:12"
+  run_cc --read-only offload --dir "$SANDBOX" --model deep "where is auth"
+  assert_eq 0 "$RC" "cc offload should succeed"
+  assert_contains "$OUT" "found at foo.py:12" "answer returned"
+  assert_eq "opus" "$(claude_argv_after --model)" "deep maps to opus"
+  assert_eq "Read,Grep,Glob" "$(claude_argv_after --tools)" "read-only tools only"
+  assert_eq "plan" "$(claude_argv_after --permission-mode)" "plan mode"
+  assert_eq "user" "$(claude_argv_after --setting-sources)" "user settings only"
+  claude_argv_has "--strict-mcp-config" || fail_msg "strict MCP isolation"
+  run_cc --read-only offload --dir "$SANDBOX" --tier fast "triage"
+  assert_eq "haiku" "$(claude_argv_after --model)" "fast maps to haiku"
+  run_cc --read-only offload --dir "$SANDBOX" --tier balanced "trace"
+  assert_eq "sonnet" "$(claude_argv_after --model)" "balanced maps to sonnet"
+}
+
+t_cc_offload_context_add_dir_schema_resume() {
+  install_fake_claude
+  mkdir -p "$SANDBOX/proj" "$SANDBOX/extra"
+  printf 'important trace line\n' > "$SANDBOX/ctx.txt"
+  printf '{"type":"object"}\n' > "$SANDBOX/schema.json"
+  export FAKE_CLAUDE_SESSION_ID="sess-abc-123"
+  run_cc --read-only offload --dir "$SANDBOX/proj" --add-dir "$SANDBOX/extra" \
+    --context-file "$SANDBOX/ctx.txt" --json-schema "$SANDBOX/schema.json" \
+    --resume "sess-prev" "analyse"
+  assert_eq 0 "$RC" "offload with extended flags should succeed"
+  assert_contains "$(cat "$FAKE_CLAUDE_STDIN")" "important trace line" "context-file injected on stdin"
+  claude_argv_has "--json-schema" || fail_msg "--json-schema passed"
+  assert_eq "sess-prev" "$(claude_argv_after --resume)" "--resume passed"
+  assert_contains "$ERR" "session=sess-abc-123" "session_id printed in telemetry"
+}
+
+t_cc_offload_refuses_dotenv_context_file() {
+  install_fake_claude
+  printf 'SECRET=1\n' > "$SANDBOX/.env"
+  run_cc --read-only offload --dir "$SANDBOX" --context-file "$SANDBOX/.env" "read"
+  assert_eq 64 "$RC" ".env context-file must be refused"
+  assert_contains "$ERR" "secret" "explains why"
+  if claude_ran; then fail_msg "claude must not start"; fi
+}
+
+t_cc_read_only_refuses_delegate() {
+  install_fake_claude
+  mkdir -p "$SANDBOX/proj"
+  run_cc --read-only delegate --dir "$SANDBOX/proj" "edit"
+  assert_eq 64 "$RC" "--read-only cannot run delegate"
+  if claude_ran; then fail_msg "claude must not start"; fi
+}
+
+t_cc_delegate_requires_allow_write_and_dir() {
+  install_fake_claude
+  mkdir -p "$SANDBOX/proj"
+  run_cc delegate --dir "$SANDBOX/proj" "edit"
+  assert_eq 64 "$RC" "delegate without --allow-write must fail"
+  run_cc --allow-write delegate "edit"
+  assert_eq 64 "$RC" "delegate without --dir must fail"
+  if claude_ran; then fail_msg "claude must not start"; fi
+}
+
+t_cc_delegate_restricted_and_deny_list() {
+  install_fake_claude
+  mkdir -p "$SANDBOX/proj"
+  run_cc --allow-write delegate --dir "$SANDBOX/proj" "rename x to y"
+  assert_eq 0 "$RC" "delegate should succeed"
+  assert_eq "Read,Grep,Glob,Edit,Write" "$(claude_argv_after --tools)" "file tools only, no Bash"
+  assert_eq "acceptEdits" "$(claude_argv_after --permission-mode)" "acceptEdits"
+  claude_argv_has "--restricted" || fail_msg "--restricted required"
+  claude_argv_has "Edit(**/.agents/**)" || fail_msg ".agents denied"
+  claude_argv_has "Edit(**/.git/**)" || fail_msg ".git denied"
+  assert_contains "$ERR" "cc-delegate | opus/high (write)" "telemetry names write mode"
+}
+
+t_cc_delegate_fails_closed_without_restricted() {
+  install_fake_claude
+  export FAKE_CLAUDE_HELP="old"
+  mkdir -p "$SANDBOX/proj"
+  run_cc --allow-write delegate --dir "$SANDBOX/proj" "edit"
+  assert_eq 1 "$RC" "must fail closed without --restricted"
+  if claude_ran; then fail_msg "claude must not start"; fi
+}
+
+t_cc_review_strips_dotenv_and_lists_untracked() {
+  install_fake_claude
+  mkdir -p "$SANDBOX/repo"
+  git -C "$SANDBOX/repo" init -q
+  git -C "$SANDBOX/repo" config user.email "t@example.com"
+  git -C "$SANDBOX/repo" config user.name "Test"
+  printf 'a=1\n' > "$SANDBOX/repo/app.py"
+  printf 'KEY=old\n' > "$SANDBOX/repo/.env"
+  git -C "$SANDBOX/repo" add app.py .env
+  git -C "$SANDBOX/repo" commit -q -m init
+  printf 'a=2\n' > "$SANDBOX/repo/app.py"
+  printf 'KEY=supersecret\n' > "$SANDBOX/repo/.env"
+  printf 'new_mod=1\n' > "$SANDBOX/repo/new.py"
+  printf 'TOK=hidden\n' > "$SANDBOX/repo/.env.local"
+  run_cc --read-only review --dir "$SANDBOX/repo" "check logic"
+  assert_eq 0 "$RC" "cc review should succeed"
+  assert_contains "$(cat "$FAKE_CLAUDE_STDIN")" "app.py" "app.py diff sent"
+  assert_contains "$(cat "$FAKE_CLAUDE_STDIN")" "new.py" "untracked file named"
+  assert_not_contains "$(cat "$FAKE_CLAUDE_STDIN")" "supersecret" ".env content omitted"
+  assert_not_contains "$(cat "$FAKE_CLAUDE_STDIN")" ".env.local" "untracked .env omitted"
+  assert_contains "$ERR" "omitted from review" "omission reported"
+}
+
+t_cc_fanout_prompts_and_jobs() {
+  install_fake_claude
+  export FAKE_CLAUDE_RESULT="fanout-ok"
+  run_cc --read-only fanout --dir "$SANDBOX" --throttle 2 --prompt "q1" --prompt "q2"
+  assert_eq 0 "$RC" "fanout with prompts should succeed"
+  assert_contains "$OUT" "## job1" "job1 header"
+  assert_contains "$OUT" "## job2" "job2 header"
+  cat > "$SANDBOX/jobs.json" <<JSON
+[
+  {"label": "alpha", "dir": "$SANDBOX", "model": "fast", "prompt": "check alpha"},
+  {"label": "beta",  "dir": "$SANDBOX", "model": "deep", "prompt": "check beta"}
+]
+JSON
+  run_cc --read-only fanout --jobs "$SANDBOX/jobs.json" --throttle 2
+  assert_eq 0 "$RC" "fanout with jobs file should succeed"
+  assert_contains "$OUT" "## alpha" "alpha section"
+  assert_contains "$OUT" "## beta" "beta section"
+}
+
+t_cc_second_opinion_runs_read_only() {
+  install_fake_claude
+  run_cc --read-only second-opinion --dir "$SANDBOX" "is this racy"
+  assert_eq 0 "$RC" "second-opinion should succeed"
+  assert_eq "opus" "$(claude_argv_after --model)" "opus default"
+  assert_contains "$(cat "$FAKE_CLAUDE_STDIN")" "what would change your mind" "second-opinion guard"
+}
+
+t_cc_stats_shares_ledger() {
+  install_fake_claude
+  run_cc --read-only offload --dir "$SANDBOX" "count me"
+  assert_eq 0 "$RC" "offload populates ledger"
+  run_cc --read-only stats --no-quota
+  assert_eq 0 "$RC" "stats should succeed"
+  assert_contains "$OUT" "On your Claude plan (claude -p):  1 runs" "ledger run counted"
+}
+
+t_cc_launcher_decodes_base64_argv() {
+  install_fake_claude
+  export FAKE_CLAUDE_RESULT="quoted-ok"
+  local b64
+  b64="$(python3 -c 'import base64,sys; sys.stdout.write(base64.b64encode(b"\0".join(a.encode() for a in sys.argv[1:]) + b"\0").decode())' \
+    --read-only offload --dir "$SANDBOX" 'say "hello" & world')"
+  local out_f="$SANDBOX/out" err_f="$SANDBOX/err"
+  RC=0
+  CC_BRIDGE_ARGV="$b64" bash "$CC_LAUNCHER" >"$out_f" 2>"$err_f" || RC=$?
+  assert_eq 0 "$RC" "launcher with CC_BRIDGE_ARGV should succeed"
+  assert_contains "$(cat "$FAKE_CLAUDE_STDIN")" 'say "hello" & world' "quotes and ampersand survived intact"
+}
+
+t_bridge_detects_native_cc_plugin() {
+  mkdir -p "$SANDBOX/native-plugin/.antigravity-plugin"
+  printf '{"name":"cc-bridge"}\n' > "$SANDBOX/native-plugin/.antigravity-plugin/plugin.json"
+  export AGY_CC_PLUGIN_DIR="$SANDBOX/native-plugin"
+  run_wrapper bridge status
+  assert_eq 0 "$RC" "bridge status succeeds when native cc-bridge plugin is present"
+  assert_contains "$OUT" "Native Antigravity plugin (cc-bridge)" "reports native plugin"
+  run_wrapper bridge install
+  assert_eq 0 "$RC" "bridge install skips cleanly when native plugin is present"
+  assert_contains "$OUT" "already installed" "explains coexistence"
+  if [ -e "$HOME/.gemini/config/skills/ask-claude/SKILL.md" ]; then
+    fail_msg "must not write duplicate ask-claude without --force"
+  fi
+}
+
+printf '\n%s\n' "cc-bridge (Antigravity drives Claude Code)"
+it "cc-run: check emits valid JSON with capabilities"       t_cc_check_emits_valid_json
+it "cc-run: offload runs read-only with tier aliases"       t_cc_offload_runs_read_only_with_tiers
+it "cc-run: offload supports context, add-dir, schema, resume" t_cc_offload_context_add_dir_schema_resume
+it "cc-run: offload refuses .env as --context-file"         t_cc_offload_refuses_dotenv_context_file
+it "cc-run: --read-only refuses delegate"                   t_cc_read_only_refuses_delegate
+it "cc-run: delegate requires --allow-write and --dir"      t_cc_delegate_requires_allow_write_and_dir
+it "cc-run: delegate uses --restricted and deny list"       t_cc_delegate_restricted_and_deny_list
+it "cc-run: delegate fails closed without --restricted"     t_cc_delegate_fails_closed_without_restricted
+it "cc-run: review strips .env and names untracked files"   t_cc_review_strips_dotenv_and_lists_untracked
+it "cc-run: fanout runs prompts and jobs JSON"              t_cc_fanout_prompts_and_jobs
+it "cc-run: second-opinion runs read-only Opus"             t_cc_second_opinion_runs_read_only
+it "cc-run: stats reads shared usage ledger"                t_cc_stats_shares_ledger
+it "cc-run: launcher decodes base64 CC_BRIDGE_ARGV"         t_cc_launcher_decodes_base64_argv
+it "bridge: detects native cc-bridge plugin"                t_bridge_detects_native_cc_plugin
 
 printf '\n'
 if [ "$FAIL" -eq 0 ]; then

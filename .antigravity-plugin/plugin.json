@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "cc-bridge",
+  "displayName": "CC Bridge",
+  "version": "0.14.0",
+  "description": "Offload deep reasoning, codebase search, git diff reviews, and controlled edits from Antigravity to Claude Code CLI.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check my Claude Code CLI readiness with /cc-setup",
+    "Review my current git diff with Claude Code using /cc-review",
+    "Show my Google plan vs Claude plan usage with /cc-stats"
+  ],
+  "author": {
+    "name": "jimmino",
+    "url": "https://github.com/jimmino"
+  },
+  "homepage": "https://github.com/jimmino/antigravity-plugin-cc",
+  "repository": "https://github.com/jimmino/antigravity-plugin-cc",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "bridge",
+    "offload",
+    "code-review",
+    "second-opinion",
+    "delegate"
+  ]
+}
