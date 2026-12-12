@@ -632,9 +632,10 @@ Anthropic through `claude`'s.
 
 ### Which model did my alias actually use?
 
-The wrapper prints it on stderr (`[wrapper] model: deep -> gemini-3.1-pro-high`).
+The wrapper prints it on stderr, for example
+`[wrapper] model: deep -> gemini-4-carbon-high (Gemini 4 Carbon (High))`.
 That line exists because an alias intentionally tracks the catalogue rather
-than a fixed version — without it, "newest Pro" would be unauditable.
+than a fixed version — without it, "newest Carbon" would be unauditable.
 
 ### Can I keep using Antigravity outside this plugin?
 
