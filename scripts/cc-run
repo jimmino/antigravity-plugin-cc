@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# cc-run: fixed POSIX entry point for the cc-bridge Antigravity plugin.
+# Decodes CC_BRIDGE_ARGV when invoked by cc-run.ps1 on Windows so Git Bash
+# never mangles double quotes or UTF-8 arguments, then execs cc-run.sh.
+set -euo pipefail
+
+if [ -n "${CC_BRIDGE_ARGV:-}" ]; then
+  encoded="$CC_BRIDGE_ARGV"
+  unset CC_BRIDGE_ARGV
+  decoded=()
+  while IFS= read -r -d '' arg; do decoded+=("$arg"); done \
+    < <(printf '%s' "$encoded" | base64 -d)
+  set -- ${decoded[@]+"${decoded[@]}"}
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "${BASH:-bash}" "$SCRIPT_DIR/cc-run.sh" "$@"

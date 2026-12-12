@@ -3042,6 +3042,12 @@ ${task}${ctx}" \
 # customization folder as the scripts of an `ask-claude` skill, so every agy
 # session is offered the skill and the skill says how to call it.
 AGY_BRIDGE_DIR="${AGY_BRIDGE_DIR:-$HOME/.gemini/config/skills/ask-claude}"
+AGY_CC_PLUGIN_DIR="${AGY_CC_PLUGIN_DIR:-$HOME/.gemini/config/plugins/cc-bridge}"
+
+_native_cc_plugin_installed() {
+  [ -f "$AGY_CC_PLUGIN_DIR/.antigravity-plugin/plugin.json" ] || \
+    [ -f "$AGY_CC_PLUGIN_DIR/plugin.json" ]
+}
 
 # Every file the installer writes carries this line. Uninstall removes a file
 # only if it does, and install overwrites one without it only with --force.
@@ -3116,6 +3122,11 @@ _bridge_rules() {
 
 cmd_bridge_install() {
   local force="$1" src f target
+  if _native_cc_plugin_installed && [ "$force" != "1" ]; then
+    echo "The native Antigravity plugin (cc-bridge) is already installed in $(_native_path "$AGY_CC_PLUGIN_DIR")."
+    echo "It replaces the standalone ask-claude skill. Pass --force to install ask-claude alongside it."
+    return 0
+  fi
   src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bridge"
   for f in ask-claude ask-claude.ps1 SKILL.md.in; do
     if [ ! -f "$src/$f" ]; then
@@ -3174,7 +3185,16 @@ cmd_bridge_uninstall() {
 }
 
 cmd_bridge_status() {
+  local native=0
+  if _native_cc_plugin_installed; then
+    native=1
+    echo "Native Antigravity plugin (cc-bridge) is installed in $(_native_path "$AGY_CC_PLUGIN_DIR")."
+  fi
   if [ ! -f "$AGY_BRIDGE_DIR/scripts/ask-claude" ]; then
+    if [ "$native" = "1" ]; then
+      echo "The legacy ask-claude skill is not installed (not needed with cc-bridge)."
+      return 0
+    fi
     echo "The agy -> Claude Code bridge is not installed. Install it with /agy-bridge:bridge install."
     return 1
   fi

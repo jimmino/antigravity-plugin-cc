@@ -11,12 +11,18 @@
 set -u
 
 # The capability probe. It must not touch the run's argv or stdin records.
+if [ "${1:-}" = "--version" ]; then
+  echo "${FAKE_CLAUDE_VERSION:-2.1.999 (Claude Code)}"
+  exit 0
+fi
 if [ "${1:-}" = "--help" ]; then
   echo "Usage: claude [options] [command] [prompt]"
   echo "  --permission-mode <mode>              Permission mode to use for the session"
   echo "  --setting-sources <sources>           Comma-separated list of setting sources"
   if [ "${FAKE_CLAUDE_HELP:-}" != "old" ]; then
     echo "  --restricted                          Restricted mode: removes the built-in"
+    echo "  --json-schema <schema>                JSON Schema for structured output validation"
+    echo "  --resume <id>                         Resume a conversation by session ID"
   fi
   echo "  --strict-mcp-config                   Only use MCP servers from --mcp-config"
   exit 0
@@ -40,11 +46,14 @@ if [ "${FAKE_CLAUDE_ERROR:-0}" = "1" ]; then
   exit 0
 fi
 
-RESULT="${FAKE_CLAUDE_RESULT:-an independent answer}" python3 -c "
+RESULT="${FAKE_CLAUDE_RESULT:-an independent answer}" SESSION="${FAKE_CLAUDE_SESSION_ID:-}" python3 -c "
 import json, os
-print(json.dumps({
+obj = {
     'is_error': False,
     'result': os.environ['RESULT'],
     'num_turns': 3,
     'total_cost_usd': 0.0421,
-}))"
+}
+if os.environ.get('SESSION'):
+    obj['session_id'] = os.environ['SESSION']
+print(json.dumps(obj))"

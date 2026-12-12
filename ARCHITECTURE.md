@@ -95,6 +95,30 @@ settings and no MCP servers. `ask-claude` is the side `agy` calls. It stays
 read-only unless `--allow-write`, and a write run fails closed on a Claude
 Code build without `--restricted`.
 
+## Native Antigravity plugin (`cc-bridge`, repo root)
+
+The same repository also ships a native Antigravity plugin for the reverse
+direction (Antigravity App / `agy` CLI driving Claude Code CLI) without
+requiring Claude Code's plugin cache:
+
+- `.antigravity-plugin/plugin.json` & `.antigravity-plugin/README.md` —
+  Antigravity manifest (`name: cc-bridge`) and plugin card documentation.
+- `assets/logo.svg` — bundled square SVG icon for the plugin card.
+- `scripts/cc-run.sh` — self-contained Bash 3.2 wrapper around `claude -p`
+  (`check`, `offload`, `fanout`, `review`, `second-opinion`, `delegate`,
+  `stats`, `help`) with a strict `--read-only` / `--allow-write` first-argument
+  contract for prefix permission matching, `--context-file` for pipe-free
+  context transfer, `.env*` stripping, `--restricted` + config deny list on
+  write runs, optional WSL fallback (`CC_RUNTIME=auto|windows|wsl`), and the
+  same shared usage ledger (`~/.local/state/agy-plugin/usage.tsv`).
+- `scripts/cc-run` & `scripts/cc-run.ps1` — fixed POSIX and Windows PowerShell
+  entry points (base64 NUL-delimited `CC_BRIDGE_ARGV` transport on Windows).
+- `skills/cc-*/SKILL.md` — slash-invocable Antigravity skills (`/cc-setup`,
+  `/cc-offload`, `/cc-fanout`, `/cc-review`, `/cc-second-opinion`,
+  `/cc-delegate`, `/cc-stats`, plus `cc-offloading` doctrine).
+- `agents/cc-offload.md` & `agents/cc-coder.md` — `flash`-tier Antigravity
+  background subagents.
+
 ## Why this layout
 
 Mirrors the conventions used by

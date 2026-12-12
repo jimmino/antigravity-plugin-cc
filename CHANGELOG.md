@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Native Antigravity plugin (`cc-bridge`, `.antigravity-plugin/plugin.json`) in
+  the same repository so Antigravity App and `agy` CLI can offload work to
+  Claude Code CLI (`claude -p`) without depending on Claude Code's plugin cache.
+- `scripts/cc-run.sh` (Bash 3.2-compatible) with fixed POSIX (`scripts/cc-run`)
+  and Windows PowerShell 5.1 (`scripts/cc-run.ps1`, base64 `CC_BRIDGE_ARGV`
+  transport) entry points enforcing a `--read-only` / `--allow-write`
+  first-argument prefix contract:
+  - `check`, `offload`, `fanout`, `review`, `second-opinion`, `delegate`,
+    `stats`, and `help` subcommands.
+  - Tier aliases (`fast` -> `haiku`, `balanced` -> `sonnet`, `deep` -> `opus`),
+    optional `--fallback`, repeatable `--add-dir`, pipe-free `--context-file`
+    (with `.env*` rejection), `--json-schema`, `--resume` / `session_id`
+    telemetry, `.env*` stripping in `review`, `--restricted` fail-closed +
+    config deny list in `delegate`, optional WSL fallback
+    (`CC_RUNTIME=auto|windows|wsl`), and shared `~/.local/state/agy-plugin/usage.tsv`
+    ledger integration.
+- Eight Antigravity skills (`/cc-setup`, `/cc-offload`, `/cc-fanout`,
+  `/cc-review`, `/cc-second-opinion`, `/cc-delegate`, `/cc-stats`, and
+  `cc-offloading`), two `flash`-tier subagents (`cc-offload`, `cc-coder`),
+  `.antigravity-plugin/README.md`, and bundled `assets/logo.svg`.
+- 14 hermetic `cc-bridge` tests in `tests/run-tests.sh` (262 total passing)
+  plus CI checks in `.github/workflows/test.yml` and `.claude/hooks/test-gate.py`.
+
+### Changed
+- `/agy-bridge:bridge status` and `install` now detect an installed native
+  `cc-bridge` Antigravity plugin and skip writing a duplicate `ask-claude`
+  skill unless `--force` is passed.
+- `README.md` and `ARCHITECTURE.md` document the unified dual-plugin layout.
+
 ### Fixed
 - The README FAQ "Which model did my alias actually use?" showed `deep`
   resolving to `gemini-3.1-pro-high`, the "newest Pro". `deep` tries Carbon

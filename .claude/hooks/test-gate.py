@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # its result, so they do not trigger a run.
 # The suite reads the commands' and agents' frontmatter and registers the whole
 # plugin directory, so all of plugins/agy is watched, not only scripts/.
-WATCHED = ("plugins/agy", "tests")
+WATCHED = ("plugins/agy", "scripts", "skills", "agents", ".antigravity-plugin", "tests")
 
 SUITE_TIMEOUT = 240           # seconds; a normal WSL run takes about 40
 MAX_BLOCKS = 3                # automatic fix rounds per user prompt

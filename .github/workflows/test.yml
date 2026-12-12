@@ -72,7 +72,8 @@ jobs:
       - name: Lint wrapper, bridge launcher and tests
         run: |
           shellcheck -s bash -e SC2016 plugins/agy/scripts/agy-run.sh
-          shellcheck -s bash plugins/agy/scripts/bridge/ask-claude
+          shellcheck -s bash -e SC2016 scripts/cc-run.sh
+          shellcheck -s bash plugins/agy/scripts/bridge/ask-claude scripts/cc-run
           shellcheck -s bash -e SC2016,SC2329,SC2317,SC1090 tests/run-tests.sh tests/fixtures/fake-agy tests/fixtures/fake-claude
 
   manifest:
@@ -84,13 +85,15 @@ jobs:
         run: |
           python3 -c "import json;json.load(open('.claude-plugin/marketplace.json'))"
           python3 -c "import json;json.load(open('plugins/agy/.claude-plugin/plugin.json'))"
+          python3 -c "import json;json.load(open('.antigravity-plugin/plugin.json'))"
       - name: Versions must match
         run: |
           a=$(python3 -c "import json;print(json.load(open('plugins/agy/.claude-plugin/plugin.json'))['version'])")
           b=$(python3 -c "import json;print(json.load(open('.claude-plugin/marketplace.json'))['metadata']['version'])")
           c=$(python3 -c "import json;print(json.load(open('.claude-plugin/marketplace.json'))['plugins'][0]['version'])")
-          echo "plugin=$a marketplace=$b entry=$c"
-          test "$a" = "$b" && test "$a" = "$c"
+          d=$(python3 -c "import json;print(json.load(open('.antigravity-plugin/plugin.json'))['version'])")
+          echo "plugin=$a marketplace=$b entry=$c antigravity=$d"
+          test "$a" = "$b" && test "$a" = "$c" && test "$a" = "$d"
 
   no-hardcoded-models:
     name: no hardcoded model names in the wrapper
@@ -102,8 +105,8 @@ jobs:
       - name: Grep for version-pinned model names
         run: |
           if grep -nEi '(gemini|claude|gpt)[-_ ]?[a-z]*[-_ ]?[0-9]+\.[0-9]' \
-               plugins/agy/scripts/agy-run.sh; then
-            echo "::error::a versioned model name is hardcoded in agy-run.sh"
+               plugins/agy/scripts/agy-run.sh scripts/cc-run.sh; then
+            echo "::error::a versioned model name is hardcoded in wrapper scripts"
             exit 1
           fi
           echo "clean: no versioned model names in the wrapper"
