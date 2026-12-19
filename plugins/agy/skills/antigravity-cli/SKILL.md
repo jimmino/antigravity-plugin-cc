@@ -48,7 +48,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" models
 
 1. **Intent aliases**, which name a family and effort rather than a version
    and therefore follow new releases automatically:
-   `fast`, `balanced`, `deep`, `hydrogen-low`, `hydrogen-medium`,
+   `fast`, `balanced`, `deep`, `helium-low`, `helium-medium`, `helium`,
+   `helium-xhigh`, `hydrogen-low`, `hydrogen-medium`,
    `hydrogen`, `hydrogen-xhigh`, `carbon`, `carbon-low`, `carbon-medium`,
    `carbon-high`, `neon-low`, `neon-medium`, `neon`, `neon-xhigh`, `flash-low`, `flash-medium`, `flash`,
    `pro-low`, `pro-medium`, `pro`, `argon`, `argon-low`, `argon-medium`,

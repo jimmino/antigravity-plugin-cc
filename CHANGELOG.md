@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-19
+
+Google announced Gemini Helium on 2026-12-18 as the faster, more efficient
+replacement for Gemini 4 Hydrogen, at the same price. agy 1.5.29 lists it as
+`gemini-helium-low|medium|high|xhigh` next to Hydrogen. The Argon
+Orchestrator is no longer offered.
+
 ### Added
+- Helium aliases: `helium-low`, `helium-medium` (`helium-med`), `helium`
+  (`helium-high`) and `helium-xhigh` (`helium-extra`). Like every family
+  alias they name no version, so a newer Helium is picked up with no update.
 - Native Antigravity plugin (`cc-bridge`, `.antigravity-plugin/plugin.json`) in
   the same repository so Antigravity App and `agy` CLI can offload work to
   Claude Code CLI (`claude -p`) without depending on Claude Code's plugin cache.
@@ -30,8 +40,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `.antigravity-plugin/README.md`, and bundled `assets/logo.svg`.
 - 14 hermetic `cc-bridge` tests in `tests/run-tests.sh` (262 total passing)
   plus CI checks in `.github/workflows/test.yml` and `.claude/hooks/test-gate.py`.
+- Five hermetic tests for Helium: today's paid-plan catalogue, the effort
+  variants, a plan with Helium and Hydrogen only, ids without a generation
+  number, and the `claude` profile's fallback (267 in all).
 
 ### Changed
+- The tiers move to Helium. `fast` and `balanced` now try Helium, then
+  Hydrogen, then Flash. `deep` still tries Carbon, Neon, Argon and Pro first,
+  and on a plan with none of them falls back to Helium XHigh or High before
+  Hydrogen. The `claude` profile's no-Claude fallback and the offload
+  capacity fallback try Helium first too. Hydrogen stays in every chain, so
+  plans that do not have Helium yet keep working, and so do plans that lose
+  Hydrogen when Google withdraws it.
+- `gemini` prefers Helium over Hydrogen when the plan has no deeper family.
+  An id with no generation number counts as the current generation, not the
+  oldest. Google says it is dropping the "4" from every current model, and
+  without this a version-less Carbon would lose to a numbered Neon.
+- An id ending in `-minimal` (Helium's new lowest thinking level, API-only
+  for now) is read as an effort variant, not as a model without variants.
+- The README plan table, the offloading doctrine, `/agy-bridge:profile`,
+  `/agy-bridge:research`, `/agy-bridge:models`, the runner agent, the CLI
+  skill, `examples/aliases.conf` and the `help` text name Helium as the
+  fast tier.
 - `/agy-bridge:bridge status` and `install` now detect an installed native
   `cc-bridge` Antigravity plugin and skip writing a duplicate `ask-claude`
   skill unless `--force` is passed.

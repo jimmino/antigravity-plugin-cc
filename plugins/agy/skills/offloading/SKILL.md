@@ -67,14 +67,14 @@ live `agy models` catalogue — so they follow new releases on their own. Run
 
 | Tier | Resolves to | For |
 |---|---|---|
-| `fast` | newest Hydrogen, low effort (every plan) | wide shallow sweeps, candidate lists |
-| `balanced` | newest Hydrogen, high effort (every plan) | **the workhorse** |
-| `deep` | newest Carbon, high effort (else Neon; Hydrogen XHigh on Free, AI Plus and trials) | situational; see below |
+| `fast` | newest Helium, low effort (else Hydrogen; every plan) | wide shallow sweeps, candidate lists |
+| `balanced` | newest Helium, high effort (else Hydrogen; every plan) | **the workhorse** |
+| `deep` | newest Carbon, high effort (else Neon; Helium or Hydrogen XHigh on Free, AI Plus and trials) | situational; see below |
 
 Without `--model`, the profile picks the tier (`/agy-bridge:profile`): `balanced`
 under `gemini`, `sonnet` inside agy under `claude`.
 
-The measurements below were taken on Flash and Pro, before Hydrogen and Carbon
+The measurements below were taken on Flash and Pro, before Helium, Hydrogen and Carbon
 became the tiers. Treat them as the shape to expect, not as settled numbers.
 
 `fast` handles "find X in this code" but not "compare these two sets". Asked
