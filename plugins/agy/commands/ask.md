@@ -37,9 +37,10 @@ out.
 
 `--model` accepts, in this order of preference:
 
-- an **intent alias** — `fast`, `balanced`, `deep`, `flash`, `pro`, `sonnet`,
-  `opus`, `gpt-oss` and friends. These name a family and effort level, not a
-  version, so they follow the catalogue as Google ships new models.
+- an **intent alias** — `fast`, `balanced`, `deep`, `helium`, `hydrogen`,
+  `neon`, `carbon`, `flash`, `pro`, `sonnet`, `opus`, `gpt-oss` and friends.
+  These name a family and effort level, not a version, so they follow the
+  catalogue as Google ships new models.
 - an **exact model id or display name** from `/agy-bridge:models`, when the user
   wants a specific version pinned.
 - anything else, which is forwarded to `agy` untouched — this is how custom
