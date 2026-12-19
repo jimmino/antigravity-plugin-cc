@@ -427,6 +427,113 @@ t_tiers_on_paid_pro_and_ultra_plans() {
   assert_eq 64 "$RC" "argon is gone from consumer plans, Orchestrator (Argon) is not Argon"
 }
 
+# The paid-plan catalogue agy 1.5.29 served on 2026-12-19, the day after
+# Google announced Gemini Helium as Hydrogen's replacement. Helium's ids carry
+# no generation number ("gemini-helium-high"), unlike gemini-4-hydrogen-high.
+use_helium_catalog() {
+  use_catalog 'gemini-4-neon-high|Gemini Neon (High)' \
+              'gemini-4-neon-xhigh|Gemini Neon (XHigh)' \
+              'gemini-4-neon-medium|Gemini Neon (Medium)' \
+              'gemini-4-neon-low|Gemini Neon (Low)' \
+              'gemini-4-carbon-medium|Gemini Carbon (Medium)' \
+              'gemini-4-carbon-high|Gemini Carbon (High)' \
+              'gemini-4-carbon-low|Gemini Carbon (Low)' \
+              'gemini-helium-high|Gemini Helium (High)' \
+              'gemini-helium-xhigh|Gemini Helium (XHigh)' \
+              'gemini-helium-medium|Gemini Helium (Medium)' \
+              'gemini-helium-low|Gemini Helium (Low)' \
+              'gemini-4-hydrogen-high|Gemini Hydrogen (High)' \
+              'gemini-4-hydrogen-xhigh|Gemini Hydrogen (XHigh)' \
+              'gemini-4-hydrogen-medium|Gemini Hydrogen (Medium)' \
+              'gemini-4-hydrogen-low|Gemini Hydrogen (Low)' \
+              'gemini-pro-orchestrator-neon|Orchestrator (Neon)' \
+              'gemini-pro-orchestrator|Orchestrator (Carbon)' \
+              'claude-opus-9-1-high|Claude Opus 9.1 (High)' \
+              'claude-sonnet-9-1-high|Claude Sonnet 9.1 (High)'
+}
+
+t_tiers_move_to_helium() {
+  use_helium_catalog
+  run_wrapper ask --model fast "hi"
+  argv_has "gemini-helium-low" || fail_msg "fast => Helium Low, not Hydrogen; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model balanced "hi"
+  argv_has "gemini-helium-high" || fail_msg "balanced => Helium High; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-4-carbon-high" || fail_msg "deep still => Carbon High; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model gemini "hi"
+  argv_has "gemini-4-carbon-high" || fail_msg "gemini still => Carbon; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model hydrogen "hi"
+  argv_has "gemini-4-hydrogen-high" || fail_msg "hydrogen still reaches Hydrogen while it is listed; argv: $(argv_log | tr '\n' ' ')"
+}
+
+t_alias_helium_effort_variants() {
+  use_helium_catalog
+  run_wrapper ask --model helium "hi"
+  argv_has "gemini-helium-high" || fail_msg "helium => High, agy's default level; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model helium-extra "hi"
+  argv_has "gemini-helium-xhigh" || fail_msg "helium-extra => XHigh; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model helium-med "hi"
+  argv_has "gemini-helium-medium" || fail_msg "helium-med => Medium; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model helium-low "hi"
+  argv_has "gemini-helium-low" || fail_msg "helium-low => Low; argv: $(argv_log | tr '\n' ' ')"
+}
+
+t_tiers_helium_on_plans_without_deep_families() {
+  # A plan with Helium and Hydrogen but no Carbon or Neon (Free, AI Plus or a
+  # trial, if Google rolls Helium out there): deep and gemini take Helium's
+  # top level, never the older Hydrogen's.
+  use_catalog 'gemini-helium-high|Gemini Helium (High)' \
+              'gemini-helium-xhigh|Gemini Helium (XHigh)' \
+              'gemini-helium-low|Gemini Helium (Low)' \
+              'gemini-4-hydrogen-high|Gemini Hydrogen (High)' \
+              'gemini-4-hydrogen-xhigh|Gemini Hydrogen (XHigh)' \
+              'gemini-4-hydrogen-low|Gemini Hydrogen (Low)'
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-helium-xhigh" || fail_msg "deep with no deep family => Helium XHigh; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model gemini "hi"
+  argv_has "gemini-helium-xhigh" || fail_msg "gemini => Helium, not the Gemini 4 Hydrogen; argv: $(argv_log | tr '\n' ' ')"
+  # Helium without XHigh: deep backs up to Helium High before any Hydrogen.
+  use_catalog 'gemini-helium-high|Gemini Helium (High)' \
+              'gemini-helium-low|Gemini Helium (Low)' \
+              'gemini-4-hydrogen-xhigh|Gemini Hydrogen (XHigh)'
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-helium-high" || fail_msg "deep without Helium XHigh => Helium High; argv: $(argv_log | tr '\n' ' ')"
+}
+
+t_tiers_survive_ids_without_a_generation() {
+  # Google is dropping the generation number from every current model's id.
+  # Once Carbon and Neon follow Helium, the tiers and gemini must still work,
+  # and a version-less Carbon must not lose to a numbered Neon.
+  use_catalog 'gemini-carbon-high|Gemini Carbon (High)' \
+              'gemini-carbon-low|Gemini Carbon (Low)' \
+              'gemini-neon-high|Gemini Neon (High)' \
+              'gemini-neon-xhigh|Gemini Neon (XHigh)' \
+              'gemini-helium-high|Gemini Helium (High)' \
+              'gemini-helium-xhigh|Gemini Helium (XHigh)' \
+              'gemini-helium-low|Gemini Helium (Low)'
+  run_wrapper ask --model fast "hi"
+  argv_has "gemini-helium-low" || fail_msg "fast => Helium Low; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model deep "hi"
+  argv_has "gemini-carbon-high" || fail_msg "deep => Carbon High; argv: $(argv_log | tr '\n' ' ')"
+  run_wrapper ask --model gemini "hi"
+  argv_has "gemini-carbon-high" || fail_msg "gemini => Carbon with no version anywhere; argv: $(argv_log | tr '\n' ' ')"
+  use_catalog 'gemini-carbon-high|Gemini Carbon (High)' \
+              'gemini-4-neon-high|Gemini Neon (High)' \
+              'gemini-4-neon-xhigh|Gemini Neon (XHigh)'
+  run_wrapper ask --model gemini "hi"
+  argv_has "gemini-carbon-high" || fail_msg "gemini => version-less Carbon over numbered Neon; argv: $(argv_log | tr '\n' ' ')"
+}
+
+t_claude_profile_falls_back_to_helium_without_claude() {
+  export AGY_PROFILE=claude
+  use_catalog 'gemini-helium-high|Gemini Helium (High)' \
+              'gemini-helium-low|Gemini Helium (Low)' \
+              'gemini-4-hydrogen-high|Gemini Hydrogen (High)'
+  run_wrapper ask "q"
+  argv_has "gemini-helium-high" || fail_msg "sonnet default => Helium before Hydrogen; argv: $(argv_log | tr '\n' ' ')"
+  assert_contains "$ERR" "no Claude sonnet, so helium" "the swap is announced"
+}
+
 t_tiers_deep_falls_back_to_neon() {
   # A plan with Neon and Hydrogen but no Carbon (and Argon withdrawn).
   use_catalog 'gemini-4-neon-xhigh|Gemini 4 Neon (Extra High)' \
@@ -2832,6 +2939,11 @@ it "tiers: fast/balanced on Hydrogen, deep on Carbon"   t_tiers_move_to_hydrogen
 it "tiers: fall back to Argon, Flash by plan"           t_tiers_fall_back_by_plan
 it "tiers: a preview-only family passes to the next"    t_tiers_skip_a_preview_only_family
 it "tiers: deep falls back to Neon without Carbon"      t_tiers_deep_falls_back_to_neon
+it "tiers: fast/balanced move to Helium"               t_tiers_move_to_helium
+it "alias: helium effort variants"                      t_alias_helium_effort_variants
+it "tiers: deep and gemini prefer Helium to Hydrogen"   t_tiers_helium_on_plans_without_deep_families
+it "tiers: ids without a generation number still rank"  t_tiers_survive_ids_without_a_generation
+it "profile: no Claude in the plan => Helium first"     t_claude_profile_falls_back_to_helium_without_claude
 it "tiers: Free and AI Plus plans stay on Hydrogen"     t_tiers_on_free_and_plus_plans
 it "tiers: deep takes Hydrogen High without XHigh"      t_tiers_deep_takes_hydrogen_high_without_xhigh
 it "tiers: paid Pro and Ultra plans reach Carbon"       t_tiers_on_paid_pro_and_ultra_plans

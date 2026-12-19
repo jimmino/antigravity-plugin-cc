@@ -428,13 +428,17 @@ _resolve_family() {
   fi
 
   # `gemini` means the newest, most capable Gemini. One generation ships
-  # several families (Carbon, Neon, Argon, Hydrogen), and the effort tie-break alone
-  # would hand it to Hydrogen's XHigh, the fast tier. The deep families win
-  # the tie, in the order Antigravity ranks them.
+  # several families (Carbon, Neon, Argon, Helium, Hydrogen), and the effort
+  # tie-break alone would hand it to a fast tier's XHigh. The deep families
+  # win the tie, in the order Antigravity ranks them, then Helium, which
+  # replaced Hydrogen. Since Gemini Helium (2026-12-18) Google drops the
+  # generation number from its ids (gemini-helium-high), so an id with no
+  # digits counts as the current generation, not the oldest.
   if [ "$family" = "gemini" ]; then
     local newest_gen deep_one
-    newest_gen="$(printf '%s\n' "$ids" | _newest_version_ids)"
-    for deep_one in carbon neon argon pro; do
+    newest_gen="$( { printf '%s\n' "$ids" | _newest_version_ids
+                     printf '%s\n' "$ids" | grep -v '[0-9]' || true; } | LC_ALL=C sort -u | grep . || true)"
+    for deep_one in carbon neon argon pro helium hydrogen; do
       if grep -qi -- "$deep_one" <<<"$newest_gen"; then
         ids="$(grep -i -- "$deep_one" <<<"$newest_gen")"
         break
@@ -446,7 +450,7 @@ _resolve_family() {
     # Prefer ids that carry no effort suffix at all (e.g. a single Claude
     # entry), else just the newest in the family.
     local plain
-    plain="$(printf '%s\n' "$ids" | grep -ivE -- '-(low|medium|high|xhigh|max)$' || true)"
+    plain="$(printf '%s\n' "$ids" | grep -ivE -- '-(minimal|low|medium|high|xhigh|max)$' || true)"
     if [ -n "$plain" ]; then
       FAMILY_ID="$(printf '%s\n' "$plain" | _pick_newest)"
     else
@@ -535,13 +539,20 @@ user_alias_names() { _alias_rows; }
 # the newest model each plan offers. Since 2026-11-30 Antigravity's consumer
 # plans are: Free and Google AI Plus, Hydrogen only; Google AI Pro trials,
 # Hydrogen (Neon and Carbon on some devices); paid Google AI Pro and Ultra,
-# Hydrogen, Neon, Carbon and Claude. Argon, Flash and Pro remain on Enterprise
+# Hydrogen, Neon, Carbon and Claude. Gemini Helium (2026-12-18) is Google's
+# replacement for Hydrogen, so the fast tiers try Helium first and keep
+# Hydrogen behind it for plans that do not have Helium yet and for the time
+# before Hydrogen is withdrawn. Argon, Flash and Pro remain on Enterprise
 # plans only, which is why the chains still end with them.
 builtin_alias_spec() {
   case "$(_lower "${1:-}")" in
-    fast)                     echo "hydrogen,flash|low" ;;
-    balanced)                 echo "hydrogen,flash|high" ;;
-    deep)                     echo "carbon,neon,argon,pro,hydrogen:xhigh,hydrogen:high|high" ;;
+    fast)                     echo "helium,hydrogen,flash|low" ;;
+    balanced)                 echo "helium,hydrogen,flash|high" ;;
+    deep)                     echo "carbon,neon,argon,pro,helium:xhigh,helium:high,hydrogen:xhigh,hydrogen:high|high" ;;
+    helium-low)               echo "helium|low" ;;
+    helium-medium|helium-med) echo "helium|medium" ;;
+    helium|helium-high)       echo "helium|high" ;;
+    helium-xhigh|helium-extra) echo "helium|xhigh" ;;
     hydrogen-low)             echo "hydrogen|low" ;;
     hydrogen-medium|hydrogen-med) echo "hydrogen|medium" ;;
     hydrogen|hydrogen-high)   echo "hydrogen|high" ;;
@@ -582,10 +593,14 @@ builtin_alias_spec() {
 
 builtin_alias_names() {
   cat <<'ALIASES'
-fast	newest Hydrogen, low effort (every plan; Flash where there is no Hydrogen)
-balanced	newest Hydrogen, high effort (every plan; Flash where there is no Hydrogen)
-deep	newest Carbon, high effort (else Neon, Argon, Pro; Hydrogen XHigh on Free, Plus and trials)
-hydrogen-low	newest Hydrogen, low effort (every plan, Free and AI Plus included)
+fast	newest Helium, low effort (else Hydrogen, then Flash)
+balanced	newest Helium, high effort (else Hydrogen, then Flash)
+deep	newest Carbon, high effort (else Neon, Argon, Pro; Helium or Hydrogen XHigh on Free, Plus and trials)
+helium-low	newest Helium, low effort (Hydrogen's replacement)
+helium-medium (helium-med)	newest Helium, medium effort
+helium (helium-high)	newest Helium, high effort
+helium-xhigh (helium-extra)	newest Helium, extra-high effort
+hydrogen-low	newest Hydrogen, low effort (being replaced by Helium)
 hydrogen-medium (hydrogen-med)	newest Hydrogen, medium effort
 hydrogen (hydrogen-high)	newest Hydrogen, high effort
 hydrogen-xhigh (hydrogen-extra)	newest Hydrogen, extra-high effort
@@ -697,15 +712,15 @@ task_default() {
 # default there needs a plan that offers Claude: the free plan lost it when
 # Antigravity withdrew its older Claude models, and a trial of Google AI Pro
 # gets none of the current ones. Rather than fail, a profile default moves to
-# Hydrogen, the everyday
-# Gemini, or Flash where the plan has no Hydrogen either. It stays put when the
+# Helium, the everyday Gemini, else Hydrogen (which Helium replaces), or Flash
+# where the plan has neither. It stays put when the
 # catalogue is unavailable, so the usual "does not resolve" note still fires,
 # and a default.<task> line is the user's own choice and never moves.
 _claude_default_fallback() {
   case "$TASK_DEFAULT" in opus|sonnet) : ;; *) return 0 ;; esac
   [ -z "$(_resolve_soft "$TASK_DEFAULT")" ] || return 0
   local fb
-  for fb in hydrogen flash; do
+  for fb in helium hydrogen flash; do
     if [ -n "$(_resolve_soft "$fb")" ]; then
       TASK_DEFAULT_FROM="$TASK_DEFAULT_FROM; your plan offers no Claude $TASK_DEFAULT, so $fb"
       TASK_DEFAULT="$fb"
@@ -779,7 +794,7 @@ resolve_model() {
     # family resolves. Variants the wrapper cannot read (2) stop the search:
     # moving on to an older family there would hide the problem. The one
     # exception is an entry with its own ":effort", which a later entry of the
-    # same family backs up (hydrogen:xhigh, then hydrogen:high).
+    # same family backs up (helium:xhigh, then helium:high).
     local fams=()
     IFS=',' read -r -a fams <<<"$families"
     for entry in "${fams[@]}"; do
@@ -810,7 +825,7 @@ resolve_model() {
     fi
     if [ "$rc" -eq 2 ]; then
       echo "error: alias '$input' asks for $effort-effort $family, but the newest $family models" >&2
-      if grep -qiE -- '-(low|medium|high|xhigh|max)$' <<<"$FAMILY_CANDIDATES"; then
+      if grep -qiE -- '-(minimal|low|medium|high|xhigh|max)$' <<<"$FAMILY_CANDIDATES"; then
         echo "       have no '$effort' variant, so the wrapper will not guess:" >&2
       else
         echo "       do not name their variants low/medium/high, so the wrapper will not guess:" >&2
@@ -2007,7 +2022,7 @@ _offload_chain() {
     *opus*)   alts="sonnet deep balanced" ;;
     *sonnet*) alts="opus deep balanced" ;;
     *claude*) alts="sonnet deep balanced" ;;
-    *)        alts="hydrogen-medium flash-medium pro-low" ;;
+    *)        alts="helium-medium hydrogen-medium flash-medium pro-low" ;;
   esac
   for alt in $alts; do
     id="$(_resolve_soft "$alt")"
@@ -3364,7 +3379,7 @@ Defining your own aliases
   with one alias per line:
 
       # name = target (a model id, a display name, or another alias)
-      cheap   = flash-low
+      cheap   = helium-low
       review  = deep
       pinned  = <an exact id from /agy-bridge:models>
 
@@ -3377,8 +3392,8 @@ How --model works
   ${AGY_MODELS_CACHE}
   (refresh with \`/agy-bridge:models --refresh\`), resolves aliases against it, and
   passes the resulting model id to \`agy --model\`. Built-in aliases name a
-  *family and effort*, not a version, so when Google ships a newer Flash or
-  Pro, \`flash\` and \`pro\` follow it with no plugin update.
+  *family and effort*, not a version, so when Google ships a newer Helium or
+  Carbon, \`helium\` and \`carbon\` follow it with no plugin update.
 
   Anything the wrapper does not recognise is forwarded to agy untouched, so
   custom models defined in your agy settings work too; agy validates it and

@@ -252,7 +252,7 @@ subscription:
 
 | Command | `gemini` profile (default) | `claude` profile |
 |---|---|---|
-| `/agy-bridge:offload`, `/agy-bridge:fanout` | `balanced` (Hydrogen High) | `sonnet` inside `agy` |
+| `/agy-bridge:offload`, `/agy-bridge:fanout` | `balanced` (Helium High) | `sonnet` inside `agy` |
 | `/agy-bridge:review` | `balanced` | `opus` inside `agy` |
 | `/agy-bridge:ask`, `/agy-bridge:delegate` | `agy`'s own default | `sonnet` inside `agy` |
 | `/agy-bridge:research` | `agy`'s own default | `opus` inside `agy` |
@@ -268,7 +268,7 @@ second-opinion.via = claude
 ```
 
 If your plan offers no Claude model, the `claude` profile's defaults use
-Hydrogen instead, or Flash where there is no Hydrogen either, and the
+Helium instead, else Hydrogen, or Flash where there is neither, and the
 `[wrapper] model:` line says so. A `default.<task>` line you set yourself and
 an explicit `--model` are never swapped.
 
@@ -418,45 +418,52 @@ what you actually have:
 
 | Kind | Examples | Behaviour |
 |---|---|---|
-| **Intent alias** | `fast`, `balanced`, `deep`, `hydrogen`, `neon`, `carbon`, `flash`, `pro`, `sonnet`, `opus`, `opus-low`, `sonnet-medium`, `gpt-oss`, `gemini`, `claude` | Names a *family and effort*, never a version. Resolves to the newest matching model in the live catalogue, so a new Gemini or Claude generation is picked up with no plugin update. |
+| **Intent alias** | `fast`, `balanced`, `deep`, `helium`, `hydrogen`, `neon`, `carbon`, `flash`, `pro`, `sonnet`, `opus`, `opus-low`, `sonnet-medium`, `gpt-oss`, `gemini`, `claude` | Names a *family and effort*, never a version. Resolves to the newest matching model in the live catalogue, so a new Gemini or Claude generation is picked up with no plugin update. |
 | **Exact id or display name** | `gemini-3.1-pro-high`, `"Claude Opus 5.5 (High)"` | Pins one specific model. Case-insensitive. |
 | **Anything else** | `my-private-endpoint` | Forwarded to `agy` untouched, so custom models defined in your `agy` settings keep working. `agy` validates it and lists the valid names if it is wrong. |
 
 The three tier aliases are the ones worth learning:
 
-- `fast` — newest Hydrogen at low effort. Wide, shallow sweeps.
-- `balanced` — newest Hydrogen at high effort. The workhorse.
+- `fast` — newest Helium at low effort. Wide, shallow sweeps.
+- `balanced` — newest Helium at high effort. The workhorse.
 - `deep` — newest Carbon at high effort. Bounded, careful reads.
 
-Each tier lands on the best model your plan offers. Since 2026-11-30, when
-Gemini 4 Argon, Gemini 3.8 Flash and GPT-OSS left Antigravity's consumer
-plans, that means:
+Each tier lands on the best model your plan offers. On 2026-12-18 Google
+announced Gemini Helium as the faster, more efficient replacement for
+Gemini 4 Hydrogen (same price), and `agy` lists it next to Hydrogen. Since
+2026-11-30, when Gemini 4 Argon, Gemini 3.8 Flash and GPT-OSS left
+Antigravity's consumer plans, that means:
 
 | Plan | Models in `agy` | `fast` | `balanced` | `deep` | `claude` profile |
 |---|---|---|---|---|---|
-| Free, Google AI Plus | Hydrogen | Hydrogen Low | Hydrogen High | Hydrogen XHigh | Hydrogen (no Claude) |
-| Google AI Pro trial | Hydrogen; Neon and Carbon on eligible devices | Hydrogen Low | Hydrogen High | Carbon High, else Hydrogen XHigh | Hydrogen (no Claude) |
-| Google AI Pro, Ultra | Hydrogen, Neon, Carbon, Orchestrator, Claude Opus and Sonnet | Hydrogen Low | Hydrogen High | Carbon High | Opus and Sonnet |
-| Enterprise | adds Argon, Flash and Pro | Hydrogen Low, else Flash | Hydrogen High, else Flash | Carbon, Neon, Argon or Pro High | as the plan offers |
+| Free, Google AI Plus | Hydrogen (Helium as Google rolls it out) | Helium Low, else Hydrogen Low | Helium High, else Hydrogen High | Helium XHigh, else Hydrogen XHigh | Helium or Hydrogen (no Claude) |
+| Google AI Pro trial | Hydrogen; Neon and Carbon on eligible devices | Helium Low, else Hydrogen Low | Helium High, else Hydrogen High | Carbon High, else Helium or Hydrogen XHigh | Helium or Hydrogen (no Claude) |
+| Google AI Pro, Ultra | Helium, Hydrogen, Neon, Carbon, Orchestrator, Claude Opus and Sonnet | Helium Low | Helium High | Carbon High | Opus and Sonnet |
+| Enterprise | adds Argon, Flash and Pro | Helium or Hydrogen Low, else Flash | Helium or Hydrogen High, else Flash | Carbon, Neon, Argon or Pro High | as the plan offers |
 
 `deep` tries Carbon, then Neon, Argon and Pro, and on a plan with none of
-them Hydrogen at XHigh (or High where there is no XHigh). `fast` and
-`balanced` use Flash only where there is no Hydrogen. A family the catalogue
-does not list is skipped, so the same aliases work on every plan, and Ultra
-differs from Pro only in quota.
+them Helium at XHigh (or High where there is no XHigh), then Hydrogen the
+same way. `fast` and `balanced` try Helium, then Hydrogen, and use Flash
+only where there is neither. A family the catalogue does not list is
+skipped, so the same aliases work on every plan, keep working when Google
+withdraws Hydrogen, and Ultra differs from Pro only in quota.
 
+`helium-low`, `helium-medium`, `helium` (`helium-high`) and `helium-xhigh`
+(`helium-extra`) select Gemini Helium, the fast everyday model.
 `hydrogen-low`, `hydrogen-medium`, `hydrogen` (`hydrogen-high`) and
-`hydrogen-xhigh` (`hydrogen-extra`) select Gemini 4 Hydrogen, the fast
-everyday model. `carbon`, `carbon-low`, `carbon-medium` and `carbon-high`
+`hydrogen-xhigh` (`hydrogen-extra`) select Gemini 4 Hydrogen, which Helium
+replaces; they work for as long as `agy` lists it. `carbon`, `carbon-low`, `carbon-medium` and `carbon-high`
 select Gemini 4 Carbon, the most capable one. `neon-low`, `neon-medium`,
 `neon` (`neon-high`) and `neon-xhigh` (`neon-extra`) select Gemini 4 Neon,
-which sits between Hydrogen and Carbon. `argon`, `argon-low`,
+which sits between Helium and Carbon. `argon`, `argon-low`,
 `argon-medium` and `argon-high` select Gemini 4 Argon, and `flash*` and
 `pro*` the newest Flash and Pro; consumer plans no longer offer these three
 families, so on them the aliases fail. Without the family in
 your catalogue these fail with the list of models that exist. `gemini` picks
 the newest generation and, within it, Carbon, then Neon, then Argon, then Pro,
-and Hydrogen only when the plan has nothing else.
+and Helium, then Hydrogen, only when the plan has nothing else. Google is
+dropping the generation number from its model ids (`gemini-helium-high`, not
+`gemini-4-helium-high`), so an id without one counts as current.
 
 Claude models in agy come in Low, Medium and High effort variants. `opus` and
 `sonnet` take the highest effort offered; `opus-low`, `opus-medium`,
@@ -466,13 +473,13 @@ does. `gpt-oss` resolves only on plans that still list GPT-OSS.
 
 `--effort low|medium|high|xhigh|max` picks a reasoning-effort variant
 independently and is passed straight to `agy --effort`. Which levels a model
-has depends on the model: Hydrogen goes up to `xhigh`.
+has depends on the model: Helium and Hydrogen go up to `xhigh`.
 
 Aliases only land on models they can vouch for:
 
 - **Previews and experiments are skipped.** An id or display name marked
   `preview`, `exp`, `experimental`, `beta`, `alpha`, `nightly` or `canary` is
-  never picked by an alias, so `hydrogen` stays on the newest *stable* Hydrogen while
+  never picked by an alias, so `helium` stays on the newest *stable* Helium while
   a new generation is in preview. Pass the id directly to use one, or set
   `AGY_ALLOW_PREVIEW=1` to let aliases consider them.
 - **Effort is never guessed.** If the newest models in a family stop using
@@ -485,7 +492,7 @@ Because an alias deliberately does not name a version, the wrapper prints the
 model it landed on so the choice stays auditable:
 
 ```text
-[wrapper] model: fast -> gemini-4-hydrogen-low (Gemini 4 Hydrogen (Low))
+[wrapper] model: fast -> gemini-helium-low (Gemini Helium (Low))
 ```
 
 Set `AGY_QUIET=1` to silence that line.
@@ -686,7 +693,8 @@ setup and lists the cases.
 
 You need whatever account `agy` accepts: a free Google account, Google AI
 Plus, Pro or Ultra, Code Assist Standard/Enterprise, or an enterprise GCP
-project. Free and AI Plus offer only Gemini 4 Hydrogen; see the plan table
+project. Free and AI Plus offer Gemini 4 Hydrogen and, as Google rolls it
+out, Gemini Helium; see the plan table
 under the model aliases. See the
 [Antigravity docs](https://antigravity.google/docs/cli-overview) for details.
 
