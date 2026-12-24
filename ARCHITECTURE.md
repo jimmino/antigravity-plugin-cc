@@ -29,7 +29,14 @@ see the [README](README.md); for what the listing shows, see
   PowerShell front end for Windows, and the `SKILL.md` template that tells
   `agy` how to call it. The launcher runs `agy-run.sh ask-claude` from the
   installed plugin version, so its own path never changes.
-- `evals/` — cases for `claude plugin eval` that check how Claude follows
+- `scripts/claude-bridge.sh` — the part of the wrapper that runs Claude Code:
+  `second-opinion`, `ask-claude` and `bridge`. `agy-run.sh` sources it. It is
+  a separate file because the plugin directory takes no script over 131072
+  bytes.
+
+The evals are outside the plugin, in [`evals/agy-bridge/`](evals/agy-bridge):
+
+- Cases for `claude plugin eval` that check how Claude follows
   the `agy-bridge:offloading` doctrine. Each case is a folder with a
   `case.yaml` and a `scaffold.sh`, named by what it checks: `route-*` (offload
   or not), `shape-*` (how the prompt is written), `result-*` (what Claude does
@@ -50,11 +57,11 @@ The evals test Claude's behaviour, not the wrapper. They use the same fake
 Claude login:
 
 ```bash
-bash plugins/agy/evals/run.sh
+bash evals/agy-bridge/run.sh
 ```
 
 `claude plugin eval` needs its sandbox, so run them from Linux, macOS or WSL,
-not from Windows. [`plugins/agy/evals/README.md`](plugins/agy/evals/README.md)
+not from Windows. [`evals/agy-bridge/README.md`](evals/agy-bridge/README.md)
 covers the setup, the cases and the grader conventions.
 
 ## Model selection

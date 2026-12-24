@@ -14,5 +14,5 @@ articles/
 .playwright-cli/
 .notes/
 
-# claude plugin eval output; large, per-machine, and must not ship in the plugin folder.
-plugins/agy/evals/results/
+# claude plugin eval output; large and per-machine.
+evals/agy-bridge/results/

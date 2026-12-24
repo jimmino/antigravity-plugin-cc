@@ -656,17 +656,17 @@ argument-injection safety, and both directions of
 the Claude Code bridge: the flags each mode hands `claude`, and how the
 launcher finds the installed plugin.
 
-`plugins/agy/evals/` holds a second suite, for `claude plugin eval`. It
+`evals/agy-bridge/` holds a second suite, for `claude plugin eval`. It
 checks how Claude uses the offloading doctrine: when it offloads, how it
 writes the prompt, and what it does with the answer. It uses the same fake
 `agy`, but every agent turn runs on your Claude login, and it needs the eval
 sandbox, so run it from Linux, macOS or WSL:
 
 ```bash
-bash plugins/agy/evals/run.sh
+bash evals/agy-bridge/run.sh
 ```
 
-[`plugins/agy/evals/README.md`](plugins/agy/evals/README.md) covers the
+[`evals/agy-bridge/README.md`](evals/agy-bridge/README.md) covers the
 setup and lists the cases.
 
 ## FAQ

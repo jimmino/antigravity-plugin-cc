@@ -1,13 +1,6 @@
 ---
 name: offloading
-description: >
-  Doctrine for offloading bulk or wide-context reading to the Antigravity CLI (agy) instead
-  of reading it into this context window. Backs /agy-bridge:offload, /agy-bridge:fanout, /agy-bridge:review and
-  the agy-bridge:offload subagent — read it before the first offload call in a session. Use when a
-  question spans more source than is worth pulling into the window: repo-wide
-  reconnaissance across dozens of files, "where is X handled", candidate generation for a
-  review or audit, or a second opinion from a model that has not seen this conversation. Do
-  NOT use it for anything grep, awk or a direct Read can answer.
+description: 'Doctrine for offloading bulk or wide-context reading to the Antigravity CLI (agy) instead of reading it into this context window. Backs /agy-bridge:offload, /agy-bridge:fanout, /agy-bridge:review and the agy-bridge:offload subagent — read it before the first offload call in a session. Use when a question spans more source than is worth pulling into the window: repo-wide reconnaissance across dozens of files, "where is X handled", candidate generation for a review or audit, or a second opinion from a model that has not seen this conversation. Do NOT use it for anything grep, awk or a direct Read can answer.'
 ---
 
 # Offloading to Antigravity

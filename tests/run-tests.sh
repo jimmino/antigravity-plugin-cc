@@ -1143,8 +1143,20 @@ t_image_subcommand_is_gone() {
 t_plugin_carries_no_piped_installer() {
   local hits
   hits="$(grep -rnE '(curl|wget)[^|]*[|][[:space:]]*(ba)?sh' "$(dirname "$WRAPPER")/.." \
-    --include='*.md' --include='*.sh' --include='*.in' --exclude-dir=evals || true)"
+    --include='*.md' --include='*.sh' --include='*.in' || true)"
   assert_eq "" "$hits" "no file in the plugin pipes a download into a shell"
+}
+
+# The directory reads no script over 131072 bytes, and it refuses the plugin
+# for it. The eval cases are scripts too, so they live outside the plugin.
+t_plugin_files_fit_the_directory() {
+  local f size root
+  root="$(cd "$(dirname "$WRAPPER")/.." && pwd)"
+  while IFS= read -r f; do
+    size="$(wc -c < "$f")"
+    [ "$size" -le 131072 ] || fail_msg "$f is $((size)) bytes; the limit is 131072"
+  done < <(find "$root" -type f ! -name '*.png')
+  [ ! -e "$root/evals" ] || fail_msg "evals belong in evals/agy-bridge, not in the plugin"
 }
 
 # --------------------------------------------------------------- security --
@@ -2040,7 +2052,7 @@ cache_agy_version() {
   if [ -n "${2:-}" ]; then
     printf '#!/usr/bin/env bash\necho "old wrapper: $*"\n' > "$root/scripts/agy-run.sh"
   else
-    cp "$WRAPPER" "$root/scripts/agy-run.sh"
+    cp "$WRAPPER" "$(dirname "$WRAPPER")/claude-bridge.sh" "$root/scripts/"
   fi
   printf '%s' "$root"
 }
@@ -3031,6 +3043,7 @@ it "review: names untracked files"                      t_review_names_untracked
 printf '\n%s\n' "directory listing"
 it "directory: the image subcommand is gone"            t_image_subcommand_is_gone
 it "directory: no curl-to-shell installer"              t_plugin_carries_no_piped_installer
+it "directory: every file fits the size limit"          t_plugin_files_fit_the_directory
 
 printf '\n%s\n' "offload"
 it "offload: runs agy read-only in plan mode"              t_offload_runs_read_only

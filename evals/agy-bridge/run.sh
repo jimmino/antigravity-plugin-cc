@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the offloading eval suite against a fake agy.
 #
-#   bash plugins/agy/evals/run.sh [extra claude plugin eval args]
+#   bash evals/agy-bridge/run.sh [extra claude plugin eval args]
 #
 # Every case runs against tests/fixtures/fake-agy, which returns the canned
 # answer the case sets in execution.env. No case spends Antigravity quota.
@@ -16,8 +16,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-plugin="$(cd "$here/.." && pwd)"
-repo="$(cd "$plugin/../.." && pwd)"
+repo="$(cd "$here/../.." && pwd)"
 
 if [ "${1:-}" = "--live" ]; then
   echo "run.sh: there is no live mode; see the comment at the top of this script" >&2
@@ -61,9 +60,29 @@ chmod +x "$mock/bin/agy" "$mock/bin/fake-agy"
 
 export PATH="$mock/bin:$PATH"
 
+# `claude plugin eval` only reads cases from a folder inside the plugin, and
+# the cases must not ship with it (the plugin directory refuses their scripts).
+# So run it on a copy of the plugin with the cases added. The path is fixed,
+# so Claude Code's question whether to trust the folder comes up only once.
+stage="${XDG_CACHE_HOME:-$HOME/.cache}/agy-plugin-eval-stage"
+plugin="$stage/agy-bridge"
+rm -rf "$stage"
+mkdir -p "$stage"
+trap 'rm -rf "$mock" "$stage"' EXIT
+cp -R "$repo/plugins/agy" "$plugin"
+mkdir -p "$plugin/evals"
+for d in "$here"/*/; do
+  [ "$(basename "$d")" = results ] || cp -R "${d%/}" "$plugin/evals/"
+done
+
 args=("$plugin" --scaffold --allow-tools Bash)
 [ "$tag_given" = 1 ] || args+=(--tag mock)
 
 rc=0
 claude plugin eval "${args[@]}" "$@" || rc=$?
+if [ -d "$plugin/evals/results" ]; then
+  mkdir -p "$here/results"
+  cp -R "$plugin/evals/results/." "$here/results/"
+  echo "results: $here/results" >&2
+fi
 exit "$rc"
