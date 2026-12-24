@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-24
+
+Fixes what the plugin directory's own validation found in 0.16.0. No command
+changes what it does.
+
+### Changed
+- `second-opinion`, `ask-claude` and `bridge` moved from `agy-run.sh` to
+  `scripts/claude-bridge.sh`, which `agy-run.sh` sources. The directory takes
+  no script over 131072 bytes, and `agy-run.sh` had grown past that.
+- The eval cases moved from the plugin folder to `evals/agy-bridge/`, so they
+  no longer ship with the plugin. `run.sh` runs them on a staged copy.
+- The icon moved to `.claude-plugin/icon.png`.
+- `/agy-bridge:fanout` no longer pre-approves writing files. Claude Code asks
+  before it writes a jobs file, unless your own settings allow it.
+- Skill and agent frontmatter uses one line per key.
+
+### Fixed
+- The `help` text still said `/agy-bridge:setup` offers to install `agy`.
+
 ## [0.16.0] - 2026-12-24
 
 Prepares the plugin for Anthropic's plugin directory.

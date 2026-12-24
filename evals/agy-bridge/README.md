@@ -21,13 +21,13 @@ The agent also needs its own Claude login in that environment
 (`claude auth login`); a login on the Windows side does not carry over.
 
 ```bash
-bash plugins/agy/evals/run.sh
+bash evals/agy-bridge/run.sh
 ```
 
 Extra arguments go to `claude plugin eval`. A cheap smoke run:
 
 ```bash
-bash plugins/agy/evals/run.sh --case route-count-log --runs 1 --ablation none --no-publish
+bash evals/agy-bridge/run.sh --case route-count-log --runs 1 --ablation none --no-publish
 ```
 
 - Every case runs against `tests/fixtures/fake-agy`, which returns the
@@ -40,6 +40,11 @@ bash plugins/agy/evals/run.sh --case route-count-log --runs 1 --ablation none --
   puts that directory first on `PATH`, and removes it on exit. The agent's
   sandbox passes `PATH` through and can run files under the host home, so
   the fake wins over a real agy in `~/.local/bin`.
+- The cases live outside the plugin folder so that they do not ship with it.
+  `claude plugin eval` only reads cases from inside a plugin, so `run.sh`
+  runs it on a copy of the plugin with the cases added, in
+  `~/.cache/agy-plugin-eval-stage/`, and copies the results back to
+  `evals/agy-bridge/results/`.
 - Each scaffold also creates `$HOME/.gemini/antigravity-cli` in the agent's
   sandbox home, which is what `agy-run.sh` checks for sign-in.
 - The agent turns run on your Claude credential. By default each case also
@@ -56,7 +61,7 @@ agy cannot answer from inside it, however it is signed in. The `diag-env`
 case shows what the agent gets; run it after changing the eval host:
 
 ```bash
-claude plugin eval plugins/agy --case diag-env --ablation none --allow-tools Bash --keep-temp
+bash evals/agy-bridge/run.sh --case diag-env --runs 1 --ablation none --keep-temp
 ```
 
 Measuring real agy behaviour (token cost, real answers) needs a harness
@@ -98,8 +103,8 @@ Run a slice with `--tag strongest`, `--tag gate`, `--tag field`, and so on.
 ## Layout
 
 ```
-evals/
-  run.sh              mode switch: fake or real agy, tag filter
+evals/agy-bridge/
+  run.sh              stages the plugin copy and the fake agy, tag filter
   _lib/common.sh      guards: require_fake_agy, require_fake_knob, expect_line
   _lib/fixtures.sh    deterministic fixture generators, with anchor checks
   <case>/case.yaml    prompt, env, graders

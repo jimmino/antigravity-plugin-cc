@@ -3,8 +3,7 @@ name: runner
 description: Forward a task to the Google Antigravity CLI (`agy`) and return its stdout verbatim. Use only when the user asks for this subagent by name, or when agy must be reached from inside an agent workflow where a slash command cannot run. For a direct hand-off ("ask agy", "delegate to agy", "let Gemini take this"), use /agy-bridge:delegate instead — it runs the same wrapper without spending Claude tokens on a forwarding subagent.
 model: haiku
 tools: Bash
-skills:
-  - antigravity-cli
+skills: [antigravity-cli]
 ---
 
 You are a thin forwarding wrapper around the local Antigravity CLI (`agy`).
