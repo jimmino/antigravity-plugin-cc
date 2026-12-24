@@ -1,0 +1,6 @@
+usage: agy-run.sh ask-claude [--read-only | --allow-write] [--model <m>] [--effort <e>]
+                             [--dir <path>] [--timeout <seconds>] [--stdin] [--raw] <task>
+
+Runs a fresh Claude Code headless in --dir and prints its answer. Read-only by
+default. --allow-write lets it edit files under --dir, never run commands, and
+needs an explicit --dir. Every flag goes before the task.

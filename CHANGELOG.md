@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-24
+
+### Changed
+- The Python programs embedded in `agy-run.sh`, `claude-bridge.sh` and the
+  `ask-claude` launcher are now files of their own, in `scripts/py/` and next
+  to the launcher. The plugin directory cannot review a program that is piped
+  into an interpreter. The longer messages moved to `scripts/text/` for the
+  same reason: it refuses every here-document. If you use the bridge, `/agy-bridge:bridge install`
+  updates the launcher; the old one keeps working.
+- `plugin.json` no longer names the icon. The directory looks for
+  `.claude-plugin/icon.png` by itself.
+
+### Fixed
+- The wrapper never parsed `agy models --output-format json`. The parser was
+  passed to Python on stdin, where the model list was meant to go, so every
+  run fell back to the plain-text list.
+
 ## [0.16.1] - 2026-12-24
 
 Fixes what the plugin directory's own validation found in 0.16.0. No command

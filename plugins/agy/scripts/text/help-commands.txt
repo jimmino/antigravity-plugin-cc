@@ -1,0 +1,34 @@
+/agy-bridge:* commands (Claude Code plugin for the Antigravity CLI)
+
+Slash commands
+  /agy-bridge:setup                            Verify agy install + auth. Links to the install guide.
+  /agy-bridge:models [--refresh]               List the models agy currently offers.
+  /agy-bridge:ask [--model M] [--effort E] <prompt>
+                                        One-shot prompt; returns agy's response verbatim.
+  /agy-bridge:offload [--model M] [--dir D] [--add-dir D]... <question>
+                                        Read-only bulk read: agy reads the files, a short
+                                        cited answer comes back. Long context on stdin.
+  /agy-bridge:fanout (--jobs F | --prompt P...) [--throttle N]
+                                        Several offload jobs in parallel.
+  /agy-bridge:second-opinion [--via claude|agy] [--model opus|sonnet|haiku] <question>
+                                        Independent read-only Claude opinion: a fresh
+                                        Claude Code (your Claude plan) or a Claude model
+                                        inside agy (the Google plan).
+  /agy-bridge:profile [show|claude|gemini]     Which model each task uses by default. `claude`
+                                        runs the work on agy's Claude models, so it uses
+                                        the Google plan's quota, not your Claude plan.
+  /agy-bridge:stats [--days N | --all] [--no-quota]
+                                        Runs and tokens per model: Google plan vs Claude
+                                        plan, then the plan quota agy reports as left.
+  /agy-bridge:bridge [status|install|uninstall]
+                                        Let agy hand tasks to Claude Code: a launcher at a
+                                        fixed path, offered to agy as its ask-claude skill.
+  /agy-bridge:delegate [--background] [--model M] [--effort E] <task>
+                                        Hand a task to the agy-bridge:runner subagent.
+  /agy-bridge:research [--background] [--model M] [--effort E] <topic>
+                                        Deep-research investigation via agy-bridge:runner.
+  /agy-bridge:review [--model M] [--effort E] [focus] [-- paths...]
+                                        Review the working diff (runs through offload).
+  /agy-bridge:help                             This help.
+
+Model selection (--model / --effort)
