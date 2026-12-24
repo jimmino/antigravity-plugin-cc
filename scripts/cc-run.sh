@@ -1243,30 +1243,80 @@ _stats_quota() {
   else
     out="$("$path" usage --json </dev/null 2>/dev/null)" || rc=$?
   fi
-  if [ "$rc" -ne 0 ] || [ -z "$out" ]; then
+  if [ "$rc" -eq 124 ]; then
+    echo "  \`agy usage\` gave no answer within ${CC_USAGE_TIMEOUT}s."
+    return 0
+  elif [ "$rc" -ne 0 ] || [ -z "$out" ]; then
     echo "  \`agy usage --json\` unavailable (exit $rc)."
     return 0
   fi
-  AGY_USAGE_JSON="$out" python3 - <<'PY' || echo "  \`agy usage --json\` returned no quota data."
-import json, os, sys
+  AGY_USAGE_JSON="$out" python3 - <<'PY' || echo "  \`agy usage --json\` returned no quota data. Run \`agy usage\` to see why."
+import json, math, os, sys
+from datetime import datetime, timezone
 sys.stdout.reconfigure(newline="\n")
+
+def clean(v, limit=40):
+    s = "".join(c for c in str(v) if c.isprintable()).strip()
+    return s[:limit] or "?"
+
+def number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
 try:
-    data = json.loads(os.environ.get("AGY_USAGE_JSON", ""))
-except Exception:
+    doc = json.loads(os.environ.get("AGY_USAGE_JSON", ""))
+except ValueError:
     sys.exit(1)
-groups = data if isinstance(data, list) else data.get("groups") or data.get("buckets") or data.get("quotas") or []
-if not isinstance(groups, list) or not groups:
+if not isinstance(doc, dict) or doc.get("status", "SUCCESS") != "SUCCESS":
     sys.exit(1)
-for g in groups:
-    if not isinstance(g, dict):
+cmd = doc.get("command")
+data = cmd.get("data") if isinstance(cmd, dict) else None
+groups = data.get("groups") if isinstance(data, dict) else None
+if not isinstance(groups, list):
+    sys.exit(1)
+
+now = datetime.now(timezone.utc)
+rows = []
+for group in groups:
+    if not isinstance(group, dict):
         continue
-    name = str(g.get("name") or g.get("group") or g.get("model") or "unknown")
-    rem = g.get("remainingPercent")
-    if rem is None:
-        rem = g.get("remaining")
-    reset = g.get("resetTime") or g.get("resetsAt") or ""
-    if rem is not None:
-        print(f"  {name:<28} {rem}% left" + (f" (resets {reset})" if reset else ""))
+    name = clean(group.get("name") or "?")
+    for bucket in group.get("buckets") or []:
+        if not isinstance(bucket, dict):
+            continue
+        window = clean(bucket.get("window") or bucket.get("name") or bucket.get("id") or "?", 24)
+        frac, amount = bucket.get("remaining_fraction"), bucket.get("remaining_amount")
+        if number(frac):
+            left = "%.1f%%" % (max(0.0, min(1.0, float(frac))) * 100)
+        elif number(amount):
+            left = "%d left" % int(amount)
+        else:
+            left = "unknown"
+        reset = ""
+        stamp = bucket.get("reset_time")
+        if isinstance(stamp, str) and stamp:
+            try:
+                when = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+                secs = int((when - now).total_seconds())
+                at = when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                if secs <= 0:
+                    reset = "reset due " + at
+                else:
+                    days, rest = divmod(secs, 86400)
+                    hours, rest = divmod(rest, 3600)
+                    mins = rest // 60
+                    span = "%dd %dh" % (days, hours) if days else ("%dh %dm" % (hours, mins) if hours else "%dm" % mins)
+                    reset = "resets in %s (%s)" % (span, at)
+            except (ValueError, OverflowError):
+                reset = "resets " + clean(stamp)
+        rows.append((name, window, left, reset))
+if not rows:
+    sys.exit(1)
+
+w = [max(len(r[i]) for r in rows) for i in range(3)]
+for r in rows:
+    print(("  %-*s  %-*s  %*s  %s" % (w[0], r[0], w[1], r[1], w[2], r[2], r[3])).rstrip())
 PY
 }
 

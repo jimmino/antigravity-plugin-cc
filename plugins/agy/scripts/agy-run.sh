@@ -3430,8 +3430,8 @@ Profiles (which model a task uses without --model)
   claude            offload, ask and delegate use sonnet; review and research use
                     opus; second-opinion runs opus inside agy. All of it runs on
                     the Google plan's quota. A Claude model that runs out of
-                    capacity falls back to the other Claude family, then Pro, then
-                    Flash, and never to the claude CLI.
+                    capacity falls back to the other Claude family, then deep,
+                    then balanced, and never to the claude CLI.
   Set it with /agy-bridge:profile, or AGY_PROFILE for one shell. Per-task overrides
   (default.<task> = <alias>) and second-opinion.via go in
   ${AGY_CONFIG_FILE}

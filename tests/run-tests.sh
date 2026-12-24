@@ -3361,6 +3361,30 @@ t_cc_stats_shares_ledger() {
   assert_contains "$OUT" "On your Claude plan (claude -p):  1 runs" "ledger run counted"
 }
 
+t_cc_stats_shows_agy_usage_quota() {
+  unset CC_USAGE_TIMEOUT
+  export FAKE_AGY_USAGE_LOG="$SANDBOX/usage.log"
+  run_cc --read-only stats
+  assert_eq 0 "$RC" "cc stats with live quota should succeed"
+  assert_eq "usage --json" "$(usage_log)" "cc stats asks agy usage for JSON"
+  assert_contains "$OUT" "Gemini Models" "shows Gemini quota group"
+  assert_contains "$OUT" "99.8%" "formats remaining_fraction as percentage"
+  assert_contains "$OUT" "resets in " "formats future reset time"
+  assert_contains "$OUT" "reset due 2000-01-01 00:00 UTC" "formats past reset time"
+  assert_contains "$OUT" "Claude and GPT models" "shows Claude quota group"
+  assert_contains "$OUT" "25.0%" "formats second group percentage"
+  assert_not_contains "$OUT" "fake-user@example.com" "never leaks account email"
+
+  FAKE_AGY_USAGE=counted run_cc --read-only stats
+  assert_eq 0 "$RC" "cc stats handles counted and missing buckets"
+  assert_contains "$OUT" "7 left" "formats remaining_amount"
+  assert_contains "$OUT" "unknown" "marks missing bucket value as unknown"
+
+  FAKE_AGY_USAGE=garbage run_cc --read-only stats
+  assert_eq 0 "$RC" "cc stats degrades gracefully on non-JSON quota"
+  assert_contains "$OUT" "returned no quota data" "reports non-JSON quota cleanly"
+}
+
 t_cc_launcher_decodes_base64_argv() {
   install_fake_claude
   export FAKE_CLAUDE_RESULT="quoted-ok"
@@ -3402,6 +3426,7 @@ it "cc-run: review strips .env and names untracked files"   t_cc_review_strips_d
 it "cc-run: fanout runs prompts and jobs JSON"              t_cc_fanout_prompts_and_jobs
 it "cc-run: second-opinion runs read-only Opus"             t_cc_second_opinion_runs_read_only
 it "cc-run: stats reads shared usage ledger"                t_cc_stats_shares_ledger
+it "cc-run: stats parses agy usage --json quota"            t_cc_stats_shows_agy_usage_quota
 it "cc-run: launcher decodes base64 CC_BRIDGE_ARGV"         t_cc_launcher_decodes_base64_argv
 it "bridge: detects native cc-bridge plugin"                t_bridge_detects_native_cc_plugin
 

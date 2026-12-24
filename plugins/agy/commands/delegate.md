@@ -34,10 +34,10 @@ Without `--model`, the user's profile decides (`/agy-bridge:profile`). Under the
 plan's quota. Under the default `gemini` profile it is whatever the user's agy
 TUI is set to.
 
-Prefer an intent alias — `fast`, `balanced`, `deep`, `flash`, `pro`,
-`sonnet`, `opus`, `gpt-oss` — which resolves against the live catalogue
-rather than a pinned version. Run `/agy-bridge:models` rather than reciting a model
-list from memory.
+Prefer an intent alias — `fast`, `balanced`, `deep`, `helium`, `hydrogen`,
+`neon`, `carbon`, `flash`, `pro`, `sonnet`, `opus`, `gpt-oss` — which resolves
+against the live catalogue rather than a pinned version. Run `/agy-bridge:models`
+rather than reciting a model list from memory.
 
 ## Response style
 

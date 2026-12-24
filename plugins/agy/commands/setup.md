@@ -49,7 +49,7 @@ The check also reports what the installed `agy` build supports:
   the wrapper falls back to temporarily patching `settings.json` under a lock.
   Mention that updating `agy` (`agy update`) removes that fallback.
 - `modelsSubcommand: false` — the build predates `agy models`, so the live
-  catalogue and the intent aliases (`fast`, `flash`, `deep`, …) are
+  catalogue and the intent aliases (`fast`, `balanced`, `deep`, …) are
   unavailable; only exact model names will work. Suggest `agy update`.
 - `planMode: false` — the build has no `--mode` flag, so a run cannot be held
   read-only. `/agy-bridge:offload`, `/agy-bridge:fanout` and `/agy-bridge:review` refuse to run

@@ -508,14 +508,14 @@ Create `~/.config/agy-plugin/aliases.conf`:
 
 ```ini
 # name = target   (a model id, a display name, or another alias)
-cheap   = flash-low
+cheap   = helium-low
 workday = balanced
 audit   = deep
 pinned  = gemini-3.1-pro-high
 ```
 
 Then `/agy-bridge:ask --model cheap …` works everywhere `--model` does. A user alias
-shadows a built-in of the same name, so you can redefine `flash` if you
+shadows a built-in of the same name, so you can redefine `helium` if you
 disagree with the default.
 
 Aliases are read from your **user config only** — never from the repository
