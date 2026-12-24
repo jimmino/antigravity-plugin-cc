@@ -15,38 +15,7 @@
 
 _claude_parse_json() {
   command -v python3 >/dev/null 2>&1 || return 1
-  python3 - "$1" "$2" <<'PY'
-import json, sys
-# Windows Python defaults to CRLF; a trailing CR makes every value the shell
-# reads back compare unequal to what it plainly is.
-sys.stdout.reconfigure(newline="\n")
-
-src, dst = sys.argv[1], sys.argv[2]
-try:
-    with open(src, "r", encoding="utf-8", errors="replace") as fh:
-        data = json.load(fh)
-except Exception:
-    sys.exit(1)
-if not isinstance(data, dict):
-    sys.exit(1)
-
-result = data.get("result")
-if not isinstance(result, str):
-    result = ""
-# newline="": text mode on Windows would turn every \n of the answer into \r\n.
-with open(dst, "w", encoding="utf-8", newline="") as fh:
-    fh.write(result)
-
-cost = data.get("total_cost_usd")
-usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
-def tokens(*names):
-    return sum(v for v in (usage.get(n) for n in names) if isinstance(v, int))
-print("IS_ERROR=" + ("1" if data.get("is_error") else "0"))
-print("TURNS=" + str(data.get("num_turns", "?")))
-print("COST=" + (("%.4f" % cost) if isinstance(cost, (int, float)) else "n/a"))
-print("IN=" + str(tokens("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")))
-print("OUT=" + str(tokens("output_tokens")))
-PY
+  python3 "$_AGY_SCRIPT_DIR/py/claude_result.py" "$1" "$2"
 }
 
 _validate_claude_effort() {
@@ -476,7 +445,7 @@ _bridge_on_windows() {
 }
 
 _bridge_files() {
-  printf '%s\n' "SKILL.md" "scripts/ask-claude"
+  printf '%s\n' "SKILL.md" "scripts/ask-claude" "scripts/ask-claude-registry.py"
   if _bridge_on_windows; then printf '%s\n' "scripts/ask-claude.ps1"; fi
 }
 
@@ -539,7 +508,7 @@ cmd_bridge_install() {
     return 0
   fi
   src="$_AGY_SCRIPT_DIR/bridge"
-  for f in ask-claude ask-claude.ps1 SKILL.md.in; do
+  for f in ask-claude ask-claude-registry.py ask-claude.ps1 SKILL.md.in; do
     if [ ! -f "$src/$f" ]; then
       echo "error: $src/$f is missing; reinstall the plugin." >&2
       exit 1
@@ -556,6 +525,7 @@ cmd_bridge_install() {
 
   mkdir -p "$AGY_BRIDGE_DIR/scripts"
   cp "$src/ask-claude" "$AGY_BRIDGE_DIR/scripts/ask-claude"
+  cp "$src/ask-claude-registry.py" "$AGY_BRIDGE_DIR/scripts/ask-claude-registry.py"
   chmod 755 "$AGY_BRIDGE_DIR/scripts/ask-claude"
   if _bridge_on_windows; then
     cp "$src/ask-claude.ps1" "$AGY_BRIDGE_DIR/scripts/ask-claude.ps1"
@@ -576,7 +546,7 @@ cmd_bridge_install() {
 
 cmd_bridge_uninstall() {
   local f target removed=0
-  for f in SKILL.md scripts/ask-claude scripts/ask-claude.ps1; do
+  for f in SKILL.md scripts/ask-claude scripts/ask-claude-registry.py scripts/ask-claude.ps1; do
     target="$AGY_BRIDGE_DIR/$f"
     [ -e "$target" ] || continue
     if grep -qF "$_BRIDGE_MARK" "$target" 2>/dev/null; then

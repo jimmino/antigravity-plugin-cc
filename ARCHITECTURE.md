@@ -34,6 +34,9 @@ see the [README](README.md); for what the listing shows, see
   a separate file because the plugin directory takes no script over 131072
   bytes.
 
+- `scripts/py/` — the wrapper's Python helpers, one small program per file, so
+  that every line the plugin runs can be reviewed.
+
 The evals are outside the plugin, in [`evals/agy-bridge/`](evals/agy-bridge):
 
 - Cases for `claude plugin eval` that check how Claude follows

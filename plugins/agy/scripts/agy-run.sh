@@ -10,6 +10,9 @@
 
 set -euo pipefail
 
+# The Python helpers in py/, claude-bridge.sh and bridge/ sit next to this file.
+_AGY_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # ---------------------------------------------------------------- paths ----
 AGY_HOME="${AGY_HOME:-${HOME}/.gemini/antigravity-cli}"
 AGY_SETTINGS_FILE="${AGY_SETTINGS_FILE:-${AGY_HOME}/settings.json}"
@@ -178,37 +181,7 @@ _cache_age_seconds() {
 
 _json_models_to_tsv() {
   command -v python3 >/dev/null 2>&1 || return 1
-  python3 - <<'PY'
-import json, sys
-# Windows Python defaults to CRLF; a trailing CR makes every value the shell
-# reads back compare unequal to what it plainly is.
-sys.stdout.reconfigure(newline="\n")
-
-def walk(node):
-    if isinstance(node, dict):
-        mid = node.get("id") or node.get("slug") or node.get("name") or node.get("model")
-        label = node.get("label") or node.get("displayName") or node.get("display_name") or node.get("title")
-        if isinstance(mid, str) and mid.strip():
-            yield mid.strip(), (label if isinstance(label, str) and label.strip() else mid).strip()
-            return
-        for v in node.values():
-            yield from walk(v)
-    elif isinstance(node, list):
-        for v in node:
-            yield from walk(v)
-
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    sys.exit(1)
-
-seen = set()
-for mid, label in walk(data):
-    if "\t" in mid or "\n" in mid or mid in seen:
-        continue
-    seen.add(mid)
-    print(f"{mid}\t{label}")
-PY
+  python3 "$_AGY_SCRIPT_DIR/py/models_to_tsv.py"
 }
 
 # Drop progress noise / blank lines and keep only plausible "<id><TAB><label>"
@@ -1002,7 +975,7 @@ validate_settings_file() {
     exit 1
   fi
   if command -v python3 >/dev/null 2>&1; then
-    if ! python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$AGY_SETTINGS_FILE" 2>/dev/null; then
+    if ! python3 "$_AGY_SCRIPT_DIR/py/is_json.py" "$AGY_SETTINGS_FILE" 2>/dev/null; then
       echo "error: $AGY_SETTINGS_FILE is not valid JSON." >&2
       exit 1
     fi
@@ -1068,19 +1041,7 @@ _patch_model_field() {
   local canonical="$1"
   local tmp; tmp="$(mktemp "${AGY_SETTINGS_FILE}.tmp.XXXXXX")"
   if command -v python3 >/dev/null 2>&1; then
-    python3 - "$AGY_SETTINGS_FILE" "$canonical" "$tmp" <<'PY'
-import json, sys
-# Windows Python defaults to CRLF; a trailing CR makes every value the shell
-# reads back compare unequal to what it plainly is.
-sys.stdout.reconfigure(newline="\n")
-src, model, dst = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(src) as f:
-    data = json.load(f)
-data["model"] = model
-with open(dst, "w") as f:
-    json.dump(data, f, indent=2)
-    f.write("\n")
-PY
+    python3 "$_AGY_SCRIPT_DIR/py/patch_model.py" "$AGY_SETTINGS_FILE" "$canonical" "$tmp"
   else
     local esc; esc="$(printf '%s' "$canonical" | sed -e 's/[\/&]/\\&/g')"
     sed -E "s/^([[:space:]]*\"model\"[[:space:]]*:[[:space:]]*\")[^\"]*(\".*)$/\1${esc}\2/" \
@@ -1522,73 +1483,7 @@ _stats_quota() {
     echo "  \`agy usage\` failed (exit $rc). Run it in a terminal to see why."
     return 0
   fi
-  AGY_USAGE_JSON="$out" python3 - <<'PY' || echo "  \`agy usage --json\` returned no quota data. Run \`agy usage\` to see why."
-import json, os, sys
-from datetime import datetime, timezone
-sys.stdout.reconfigure(newline="\n")
-
-def clean(v, limit=40):
-    s = "".join(c for c in str(v) if c.isprintable()).strip()
-    return s[:limit] or "?"
-
-def number(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-try:
-    doc = json.loads(os.environ.get("AGY_USAGE_JSON", ""))
-except ValueError:
-    sys.exit(1)
-if not isinstance(doc, dict) or doc.get("status", "SUCCESS") != "SUCCESS":
-    sys.exit(1)
-data = (doc.get("command") or {}).get("data") or {}
-groups = data.get("groups") if isinstance(data, dict) else None
-if not isinstance(groups, list):
-    sys.exit(1)
-
-now = datetime.now(timezone.utc)
-rows = []
-for group in groups:
-    if not isinstance(group, dict):
-        continue
-    name = clean(group.get("name") or "?")
-    for bucket in group.get("buckets") or []:
-        if not isinstance(bucket, dict):
-            continue
-        window = clean(bucket.get("window") or bucket.get("name") or bucket.get("id") or "?", 24)
-        frac, amount = bucket.get("remaining_fraction"), bucket.get("remaining_amount")
-        if number(frac):
-            left = "%.1f%%" % (max(0.0, min(1.0, float(frac))) * 100)
-        elif number(amount):
-            left = "%d left" % amount
-        else:
-            left = "unknown"
-        reset = ""
-        stamp = bucket.get("reset_time")
-        if isinstance(stamp, str) and stamp:
-            try:
-                when = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-                if when.tzinfo is None:
-                    when = when.replace(tzinfo=timezone.utc)
-                secs = int((when - now).total_seconds())
-                at = when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-                if secs <= 0:
-                    reset = "reset due " + at
-                else:
-                    days, rest = divmod(secs, 86400)
-                    hours, rest = divmod(rest, 3600)
-                    mins = rest // 60
-                    span = "%dd %dh" % (days, hours) if days else ("%dh %dm" % (hours, mins) if hours else "%dm" % mins)
-                    reset = "resets in %s (%s)" % (span, at)
-            except ValueError:
-                reset = "resets " + clean(stamp)
-        rows.append((name, window, left, reset))
-if not rows:
-    sys.exit(1)
-
-w = [max(len(r[i]) for r in rows) for i in range(3)]
-for r in rows:
-    print(("  %-*s  %-*s  %*s  %s" % (w[0], r[0], w[1], r[1], w[2], r[2], r[3])).rstrip())
-PY
+  AGY_USAGE_JSON="$out" python3 "$_AGY_SCRIPT_DIR/py/usage_quota.py" || echo "  \`agy usage --json\` returned no quota data. Run \`agy usage\` to see why."
 }
 
 # =============================================================== offload ====
@@ -1751,72 +1646,7 @@ offload_write_map() {
 # Writes the answer text to $2 and prints `KEY=value` metadata on stdout.
 _offload_parse_json() {
   command -v python3 >/dev/null 2>&1 || return 1
-  python3 - "$1" "$2" <<'PY'
-import json, sys
-# Windows Python defaults to CRLF; a trailing CR makes every value the shell
-# reads back compare unequal to what it plainly is.
-sys.stdout.reconfigure(newline="\n")
-
-src, dst = sys.argv[1], sys.argv[2]
-try:
-    with open(src, "r", encoding="utf-8", errors="replace") as fh:
-        data = json.load(fh)
-except Exception:
-    sys.exit(1)
-
-def pick(node, *names):
-    if not isinstance(node, dict):
-        return None
-    for n in names:
-        if n in node:
-            return node[n]
-    return None
-
-resp = pick(data, "response", "result", "text", "output")
-if not isinstance(resp, str):
-    resp = ""
-# newline="": text mode on Windows would turn every \n of the answer into \r\n.
-with open(dst, "w", encoding="utf-8", newline="") as fh:
-    fh.write(resp)
-
-# Headless mode cannot prompt, so any denied action ends the turn, whatever the
-# tool. The kind only picks the wording of the remedy: shell, url, or other.
-# Judged by the action alone: a display name is free text (a command line, a path).
-def kind_of(action):
-    a = action.lower()
-    if "command" in a:
-        return "shell"
-    if "url" in a or "fetch" in a:
-        return "url"
-    return "other"
-
-usage = pick(data, "usage") or {}
-denied = pick(data, "denied_actions", "deniedActions") or []
-names, kinds = [], []
-if isinstance(denied, list):
-    for d in denied:
-        if isinstance(d, dict):
-            action = str(d.get("action", ""))
-            shown = str(d.get("display_name", d.get("displayName", d.get("name", ""))))
-            names.append(action + "/" + shown if shown else action)
-            k = kind_of(action or shown)
-        elif d:
-            names.append(str(d))
-            k = kind_of(str(d))
-        else:
-            continue
-        if k not in kinds:
-            kinds.append(k)
-
-def flat(v):
-    return str(v).replace("\n", " ").replace("\r", " ")
-
-print("STATUS=" + flat(pick(data, "status") or ""))
-print("IN=" + flat(pick(usage, "input_tokens", "inputTokens", "prompt_tokens") or "?"))
-print("OUT=" + flat(pick(usage, "output_tokens", "outputTokens", "completion_tokens") or "?"))
-print("DENIED_KINDS=" + ",".join(kinds))
-print("DENIED=" + flat(", ".join(names))[:300])
-PY
+  python3 "$_AGY_SCRIPT_DIR/py/offload_result.py" "$1" "$2"
 }
 
 # Words for a denial, from the comma-separated kinds _offload_parse_json
@@ -2289,86 +2119,7 @@ _fanout_parse_jobs() {
     echo "error: --jobs needs python3 to parse the job file; use repeated --prompt instead." >&2
     return 1
   }
-  python3 - "$1" "$2" <<'PY'
-import json, os, re, sys
-# Windows Python defaults to CRLF; a trailing CR makes every value the shell
-# reads back compare unequal to what it plainly is.
-sys.stdout.reconfigure(newline="\n")
-
-src, spool = sys.argv[1], sys.argv[2]
-try:
-    raw = open(src, "r", encoding="utf-8").read()
-except Exception as exc:
-    sys.stderr.write("error: cannot read jobs file %s: %s\n" % (src, exc))
-    sys.exit(2)
-
-# Windows paths in hand-written JSON are nearly always under-escaped. Escape any
-# backslash that does not already start a valid JSON escape, so "C:\Data\App"
-# parses as well as "C:\\Data\\App".
-# Each match is a whole backslash pair, so "C:\\Data" (already escaped) stays
-# as it is: a lookahead that saw one backslash at a time doubled its second half.
-raw = re.sub(r'\\(.?)',
-             lambda m: m.group(0) if m.group(1) and m.group(1) in '"\\/bfnrtu'
-             else '\\\\' + m.group(1),
-             raw, flags=re.S)
-try:
-    jobs = json.loads(raw)
-except Exception as exc:
-    sys.stderr.write("error: %s is not valid JSON: %s\n" % (src, exc))
-    # The escaping above deliberately leaves VALID JSON escapes alone, so a
-    # Windows path whose next segment starts with b/f/n/r/t/u -- C:\\Data\\backend,
-    # C:\\temp\\x, ...\\node_modules -- becomes a control character rather
-    # than a path separator. That is almost always what this error really is.
-    if re.search(r"[A-Za-z]:\\\\", raw):
-        sys.stderr.write(
-            "       a Windows path looks mis-escaped: write them with forward slashes\n"
-            "       (C:/Data/App) or doubled backslashes (C:\\\\Data\\\\App).\n")
-    sys.exit(2)
-if isinstance(jobs, dict):
-    jobs = [jobs]
-if not isinstance(jobs, list) or not jobs:
-    sys.stderr.write("error: %s must hold a non-empty array of job objects\n" % src)
-    sys.exit(2)
-
-SEP = chr(31)
-rows = []
-for i, job in enumerate(jobs, 1):
-    if not isinstance(job, dict):
-        sys.stderr.write("error: job %d is not an object\n" % i)
-        sys.exit(2)
-    prompt = job.get("prompt") or job.get("question") or ""
-    if not isinstance(prompt, str) or not prompt.strip():
-        sys.stderr.write("error: job %d has no prompt\n" % i)
-        sys.exit(2)
-    label = str(job.get("label") or ("job%d" % i))
-    add = job.get("addDir") or job.get("add_dir") or []
-    if isinstance(add, str):
-        add = [add]
-    fields = [str(job.get("dir") or "")] + [str(a) for a in add]
-    # The lenient escaping above deliberately leaves VALID JSON escapes alone,
-    # so a path whose next segment starts with b/f/n/r/t/u -- C:\Data\backend,
-    # C:\temp\x, ...\node_modules -- becomes a control character instead of a
-    # path. Catch it here rather than as a baffling "--dir not found".
-    for value in fields:
-        if value and re.search(r"[\x00-\x1f]", value):
-            sys.stderr.write(
-                "error: job '%s': a path contains a control character, which means a backslash\n"
-                "       escape was consumed while parsing %s. Write Windows paths with forward\n"
-                "       slashes (C:/Data/App) or doubled backslashes (C:\\\\Data\\\\App).\n" % (label, src))
-            sys.exit(2)
-    pf = os.path.join(spool, "job-%03d.prompt" % i)
-    with open(pf, "w", encoding="utf-8", newline="") as fh:
-        fh.write(prompt)
-    rows.append(SEP.join([
-        label.replace(SEP, " ").replace("\n", " "),
-        fields[0],
-        str(job.get("model") or job.get("tier") or ""),
-        str(job.get("effort") or ""),
-        ";".join(str(a) for a in add),
-        pf,
-    ]))
-print("\n".join(rows))
-PY
+  python3 "$_AGY_SCRIPT_DIR/py/fanout_jobs.py" "$1" "$2"
 }
 
 cmd_fanout() {
@@ -2507,7 +2258,6 @@ cmd_fanout() {
 # ================================================== headless Claude Code ====
 # second-opinion, ask-claude and bridge live in their own file: the plugin
 # directory takes no script over 131072 bytes.
-_AGY_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=plugins/agy/scripts/claude-bridge.sh
 . "$_AGY_SCRIPT_DIR/claude-bridge.sh"
 

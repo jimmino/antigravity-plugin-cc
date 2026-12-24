@@ -1159,6 +1159,21 @@ t_plugin_files_fit_the_directory() {
   [ ! -e "$root/evals" ] || fail_msg "evals belong in evals/agy-bridge, not in the plugin"
 }
 
+# The directory cannot review a program that reaches an interpreter on stdin
+# or as an argument, so every Python program is a file of its own.
+t_plugin_has_no_inline_programs() {
+  local hits
+  hits="$(grep -rnE '(python3?|node|perl|ruby)[[:space:]]+(-[[:space:]]|-[ce][[:space:]]|-$)' \
+    "$(dirname "$WRAPPER")" --include='*.sh' --include='ask-claude' || true)"
+  assert_eq "" "$hits" "no script feeds an interpreter an inline program"
+}
+
+t_models_json_reaches_the_parser() {
+  local got
+  got="$( source "$WRAPPER"; printf '{"models":[{"id":"m-one","label":"Model One"},{"id":"m-two"}]}' | _json_models_to_tsv )"
+  assert_eq "$(printf 'm-one\tModel One\nm-two\tm-two')" "$got" "the JSON on stdin is parsed, not the program"
+}
+
 # --------------------------------------------------------------- security --
 t_cache_dir_is_not_world_readable() {
   run_wrapper models --ids
@@ -2052,7 +2067,7 @@ cache_agy_version() {
   if [ -n "${2:-}" ]; then
     printf '#!/usr/bin/env bash\necho "old wrapper: $*"\n' > "$root/scripts/agy-run.sh"
   else
-    cp "$WRAPPER" "$(dirname "$WRAPPER")/claude-bridge.sh" "$root/scripts/"
+    cp -R "$(dirname "$WRAPPER")/." "$root/scripts/"
   fi
   printf '%s' "$root"
 }
@@ -2196,6 +2211,7 @@ t_bridge_uninstall_removes_only_its_own_files() {
   run_wrapper bridge uninstall
   assert_eq 0 "$RC" "uninstall should succeed"
   if [ -e "$(bridge_dir)/scripts/ask-claude" ]; then fail_msg "the launcher must be gone"; fi
+  if [ -e "$(bridge_dir)/scripts/ask-claude-registry.py" ]; then fail_msg "its registry helper must be gone"; fi
   if [ -e "$(bridge_dir)/SKILL.md" ]; then fail_msg "the skill must be gone"; fi
   [ -f "$(bridge_dir)/notes.md" ] || fail_msg "a file the installer did not write stays"
   assert_contains "$OUT" "permissions.allow" "and it reminds you of agy's rules"
@@ -3044,6 +3060,8 @@ printf '\n%s\n' "directory listing"
 it "directory: the image subcommand is gone"            t_image_subcommand_is_gone
 it "directory: no curl-to-shell installer"              t_plugin_carries_no_piped_installer
 it "directory: every file fits the size limit"          t_plugin_files_fit_the_directory
+it "directory: no inline interpreter programs"          t_plugin_has_no_inline_programs
+it "catalogue: parses agy's JSON model list"            t_models_json_reaches_the_parser
 
 printf '\n%s\n' "offload"
 it "offload: runs agy read-only in plan mode"              t_offload_runs_read_only

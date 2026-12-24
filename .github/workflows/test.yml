@@ -107,7 +107,7 @@ jobs:
       - name: Grep for version-pinned model names
         run: |
           if grep -nEi '(gemini|claude|gpt)[-_ ]?[a-z]*[-_ ]?[0-9]+\.[0-9]' \
-               plugins/agy/scripts/*.sh scripts/cc-run.sh; then
+               plugins/agy/scripts/*.sh plugins/agy/scripts/py/*.py scripts/cc-run.sh; then
             echo "::error::a versioned model name is hardcoded in wrapper scripts"
             exit 1
           fi

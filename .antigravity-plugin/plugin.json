@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "cc-bridge",
   "displayName": "CC Bridge",
-  "version": "0.16.1",
+  "version": "0.16.2",
   "description": "Offload deep reasoning, codebase search, git diff reviews, and controlled edits from Antigravity to Claude Code CLI.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

@@ -84,7 +84,7 @@ the Google plan quota left.
 
 ## What the plugin runs, sends and writes
 
-The plugin is plain Bash. It has no hooks, no MCP servers and no network code
+The plugin is plain Bash with a few short Python helpers. It has no hooks, no MCP servers and no network code
 of its own.
 
 **Programs it runs.** `scripts/agy-run.sh` runs your local `agy`. For
