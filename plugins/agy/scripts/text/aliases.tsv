@@ -1,0 +1,41 @@
+fast	newest Helium, low effort (else Hydrogen, then Flash)
+balanced	newest Helium, high effort (else Hydrogen, then Flash)
+deep	newest Carbon, high effort (else Neon, Argon, Pro; Helium or Hydrogen XHigh on Free, Plus and trials)
+helium-low	newest Helium, low effort (Hydrogen's replacement)
+helium-medium (helium-med)	newest Helium, medium effort
+helium (helium-high)	newest Helium, high effort
+helium-xhigh (helium-extra)	newest Helium, extra-high effort
+hydrogen-low	newest Hydrogen, low effort (being replaced by Helium)
+hydrogen-medium (hydrogen-med)	newest Hydrogen, medium effort
+hydrogen (hydrogen-high)	newest Hydrogen, high effort
+hydrogen-xhigh (hydrogen-extra)	newest Hydrogen, extra-high effort
+carbon	newest Carbon, highest effort offered (paid Google AI Pro and Ultra plans)
+carbon-low	newest Carbon, low effort
+carbon-medium (carbon-med)	newest Carbon, medium effort
+carbon-high	newest Carbon, high effort
+neon-low	newest Neon, low effort (paid Google AI Pro and Ultra plans)
+neon-medium (neon-med)	newest Neon, medium effort
+neon (neon-high)	newest Neon, high effort
+neon-xhigh (neon-extra)	newest Neon, extra-high effort
+flash-low	newest Flash, low effort (Enterprise plans only)
+flash-medium (flash-med)	newest Flash, medium effort
+flash (flash-high)	newest Flash, high effort
+pro-low	newest Pro, low effort (Enterprise plans only)
+pro-medium (pro-med)	newest Pro, medium effort
+pro (pro-high)	newest Pro, high effort
+argon	newest Argon, highest effort offered (Enterprise plans only)
+argon-low	newest Argon, low effort
+argon-medium (argon-med)	newest Argon, medium effort
+argon-high	newest Argon, high effort
+sonnet (claude-sonnet)	newest Claude Sonnet, highest effort offered (paid AI Pro and Ultra, not trials)
+sonnet-low	newest Claude Sonnet, low effort
+sonnet-medium (sonnet-med)	newest Claude Sonnet, medium effort
+sonnet-high	newest Claude Sonnet, high effort
+opus (claude-opus)	newest Claude Opus, highest effort offered
+opus-low	newest Claude Opus, low effort
+opus-medium (opus-med)	newest Claude Opus, medium effort
+opus-high	newest Claude Opus, high effort
+haiku (claude-haiku)	newest Claude Haiku, if your plan offers one
+gpt-oss (gpt-oss-120b)	newest GPT-OSS (no longer on consumer plans)
+gemini	newest Gemini of any family, Carbon, then Neon, on a tie
+claude	newest Claude of any family, Opus on a tie

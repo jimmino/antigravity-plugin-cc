@@ -1166,6 +1166,19 @@ t_plugin_has_no_inline_programs() {
   hits="$(grep -rnE '(python3?|node|perl|ruby)[[:space:]]+(-[[:space:]]|-[ce][[:space:]]|-$)' \
     "$(dirname "$WRAPPER")" --include='*.sh' --include='ask-claude' || true)"
   assert_eq "" "$hits" "no script feeds an interpreter an inline program"
+  # It refuses every here-document, also one that only holds a message.
+  hits="$(grep -rnE '<<-?[[:space:]]*.?[A-Za-z_]' "$(dirname "$WRAPPER")" \
+    --include='*.sh' --include='ask-claude' | grep -v '<<<' || true)"
+  assert_eq "" "$hits" "no script holds a here-document"
+}
+
+t_text_fills_in_placeholders() {
+  local got
+  got="$( source "$WRAPPER"; _text help-details.txt @AGY_ALIASES_FILE@ 'C:/Tom&Jerry/a b' )"
+  assert_contains "$got" "Create C:/Tom&Jerry/a b" "the value is inserted as it is"
+  run_wrapper help
+  assert_eq 0 "$RC" "help works"
+  if grep -qE '@[A-Z_]+@' <<<"$OUT"; then fail_msg "help still shows a placeholder"; fi
 }
 
 t_models_json_reaches_the_parser() {
@@ -3060,7 +3073,8 @@ printf '\n%s\n' "directory listing"
 it "directory: the image subcommand is gone"            t_image_subcommand_is_gone
 it "directory: no curl-to-shell installer"              t_plugin_carries_no_piped_installer
 it "directory: every file fits the size limit"          t_plugin_files_fit_the_directory
-it "directory: no inline interpreter programs"          t_plugin_has_no_inline_programs
+it "directory: no inline programs or here-documents"    t_plugin_has_no_inline_programs
+it "help: fills in the paths"                           t_text_fills_in_placeholders
 it "catalogue: parses agy's JSON model list"            t_models_json_reaches_the_parser
 
 printf '\n%s\n' "offload"

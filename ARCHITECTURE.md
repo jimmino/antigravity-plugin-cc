@@ -36,6 +36,8 @@ see the [README](README.md); for what the listing shows, see
 
 - `scripts/py/` — the wrapper's Python helpers, one small program per file, so
   that every line the plugin runs can be reviewed.
+- `scripts/text/` — the longer messages, usage texts and prompt guards the
+  wrapper prints. `@NAME@` placeholders are filled in when they are printed.
 
 The evals are outside the plugin, in [`evals/agy-bridge/`](evals/agy-bridge):
 

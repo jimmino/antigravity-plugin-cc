@@ -1,0 +1,17 @@
+usage: agy-run.sh offload [--model <alias|id>] [--effort low..max]
+                          [--dir <path>] [--add-dir <path>]... [--label <name>]
+                          [--budget <seconds>] [--timeout <duration>]
+                          [--stdin] [--no-fallback] [--no-map] [--raw]
+                          [--for <task>] <prompt> [--sandbox]
+
+Long context (a diff, a log excerpt, background) is piped in with --stdin. It
+never goes in the prompt argument, which travels on the command line.
+
+Without --model, the model comes from the profile (see `agy-run.sh profile`).
+--for names the task whose default applies; it is `offload` unless set.
+
+agy gives a headless run no tool that lists or searches files, so the wrapper
+writes a map of the workspace for the model to read. --no-map leaves it out.
+
+The run is held read-only, so the only agy flag accepted after the prompt is
+--sandbox. Anything else there is refused.

@@ -1,0 +1,87 @@
+
+Defining your own aliases
+  Create @AGY_ALIASES_FILE@
+  with one alias per line:
+
+      # name = target (a model id, a display name, or another alias)
+      cheap   = helium-low
+      review  = deep
+      pinned  = <an exact id from /agy-bridge:models>
+
+  Aliases are read from your user config only — never from the repository you
+  have checked out — so a project cannot silently redirect your prompts.
+
+How --model works
+  `agy models` is the source of truth. The wrapper caches that list for
+  @AGY_MODELS_CACHE_TTL@s in
+  @AGY_MODELS_CACHE@
+  (refresh with `/agy-bridge:models --refresh`), resolves aliases against it, and
+  passes the resulting model id to `agy --model`. Built-in aliases name a
+  *family and effort*, not a version, so when Google ships a newer Helium or
+  Carbon, `helium` and `carbon` follow it with no plugin update.
+
+  Anything the wrapper does not recognise is forwarded to agy untouched, so
+  custom models defined in your agy settings work too; agy validates it and
+  prints the valid list if it is wrong.
+
+  On agy builds too old to have `--model`, the wrapper falls back to
+  temporarily patching the "model" field in
+  @AGY_SETTINGS_FILE@
+  under a lock, restoring it on exit (including SIGINT / SIGTERM).
+
+Offloading (offload / fanout / review)
+  These hold the run read-only (`--mode plan` plus session deny rules for
+  writes, commands, MCP tools and URLs, passed with `--settings`), prepend a guard
+  that bans writes, shell commands and .env reads and demands path:line citations,
+  and parse `--output-format json` for telemetry. Long context goes on stdin —
+  it is written to a temp file that becomes a workspace root, because the prompt
+  travels on the command line and Windows caps that at ~32K characters.
+
+  One telemetry line per call on stderr: `label | model | seconds | in= out=`.
+  A capacity failure (503/429) falls back down a chain of aliases resolved against
+  the live catalogue; a timeout does not retry. If the model reaches for a shell,
+  headless agy auto-denies it and the turn ends with nothing or with narration —
+  the wrapper detects both, exits 1, and says to rephrase rather than retry.
+
+  Budget defaults to @AGY_OFFLOAD_BUDGET@s, under Claude Code's 600s tool kill.
+
+  agy gives a headless run no tool that lists or searches files, so each offload
+  also gets a map of the workspace (git's file list, or find), written next to
+  the context file. .env files are left out. --no-map skips it.
+
+Profiles (which model a task uses without --model)
+  gemini (default)  offload and review use balanced; ask, delegate and research
+                    use agy's own default; second-opinion runs a fresh Claude Code.
+  claude            offload, ask and delegate use sonnet; review and research use
+                    opus; second-opinion runs opus inside agy. All of it runs on
+                    the Google plan's quota. A Claude model that runs out of
+                    capacity falls back to the other Claude family, then deep,
+                    then balanced, and never to the claude CLI.
+  Set it with /agy-bridge:profile, or AGY_PROFILE for one shell. Per-task overrides
+  (default.<task> = <alias>) and second-opinion.via go in
+  @AGY_CONFIG_FILE@
+
+Usage ledger
+  Each agy and claude run adds one line to @AGY_LEDGER_FILE@:
+  time, model, seconds, tokens, outcome. Never a prompt or an answer.
+  /agy-bridge:stats sums it. AGY_LEDGER=0 turns it off. Below the sums,
+  stats shows what the plan has left per model group, from `agy usage`
+  (agy 1.5.22 and later). That quota also pays for agy in a terminal, the
+  Antigravity App and the IDE extensions. --no-quota skips it.
+
+The reverse bridge (agy drives Claude Code)
+  `/agy-bridge:bridge install` writes a launcher that agy calls at a fixed path:
+  @AGY_BRIDGE_DIR@/scripts/ask-claude
+  It runs `agy-run.sh ask-claude` from whichever plugin version is installed:
+  a fresh Claude Code, headless, that only reads and searches. With
+  --allow-write it may also edit files under --dir, never run commands, and
+  cannot touch agent, editor or git configuration. Both modes load only your
+  user settings, so a repository's own hooks never run.
+
+Underlying CLI
+  Run `agy --help` for agy's own flags: --add-dir, -c/--continue,
+  --conversation, --dangerously-skip-permissions, -i/--prompt-interactive,
+  --log-file, -p/--print, --print-timeout, --sandbox.
+
+  Subcommands: acp, agents, changelog, conversations, help, install, login,
+  logout, mcp, models, plugin/plugins, remote-control, update, usage.
