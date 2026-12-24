@@ -6,13 +6,13 @@
 <title>agy Antigravity CLI plugin for Claude Code</title>
 <meta name="description" content="Open-source plugin that lets Claude Code delegate tasks to Google's Antigravity CLI." />
 <meta property="og:title" content="agy Antigravity CLI plugin for Claude Code" />
-<meta property="og:description" content="Open-source plugin that lets Claude Code delegate tasks to Google's Antigravity CLI. Use Imagen, deep research, code review and per-call model switching across Gemini, Claude and GPT-OSS without leaving your editor." />
+<meta property="og:description" content="Open-source plugin that lets Claude Code delegate tasks to Google's Antigravity CLI. Use bulk reads, deep research, code review and per-call model switching across Gemini, Claude and GPT-OSS without leaving your editor." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jimmino.github.io/antigravity-plugin-cc/" />
 <meta property="og:image" content="https://jimmino.github.io/antigravity-plugin-cc/og-image.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="A Claude Code terminal listing the twelve /agy commands, beside the headline: Put Antigravity to work inside Claude Code" />
+<meta property="og:image:alt" content="A Claude Code terminal listing /agy-bridge commands, beside the headline: Put Antigravity to work inside Claude Code" />
 <meta property="og:site_name" content="agy plugin for Claude Code" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="agy Antigravity CLI plugin for Claude Code" />
@@ -476,13 +476,13 @@
 </header>
 
 <main class="hero">
-  <span class="eyebrow">v0.15.0 · open source · MIT</span>
+  <span class="eyebrow">v0.16.0 · open source · MIT</span>
   <h1>Delegate tasks to Google <span class="grad">Antigravity</span> from inside Claude Code.</h1>
   <p class="lede">
     A small open-source plugin that wraps the <code class="inline">agy</code> CLI.
-    Twelve slash commands, two subagents, read-only bulk reads that keep the
-    tokens out of your context, code review, deep research, native image
-    generation, and a bridge that lets <code class="inline">agy</code> hand
+    Thirteen slash commands, two subagents, read-only bulk reads that keep the
+    tokens out of your context, code review, deep research,
+    and a bridge that lets <code class="inline">agy</code> hand
     work back to Claude Code.
   </p>
   <div class="hero-cta">
@@ -516,7 +516,7 @@
         <div class="step-num" aria-hidden="true"></div>
         <div>
           <h3 class="step-title">Install the plugin</h3>
-          <p class="step-desc">Pulls v0.15.0 into the user-scope plugin cache.</p>
+          <p class="step-desc">Pulls v0.16.0 into the user-scope plugin cache.</p>
           <div class="code">
             <button class="copy-btn" data-copy="/plugin install agy-bridge@antigravity-cc">Copy</button>
 <pre>/plugin install agy-bridge@antigravity-cc</pre>
@@ -544,7 +544,7 @@
 <section id="features">
   <div class="container">
     <p class="section-eyebrow">Features</p>
-    <h2 class="section-title">Ten workflows. <span class="grad">Two subagents.</span></h2>
+    <h2 class="section-title">Nine workflows. <span class="grad">Two subagents.</span></h2>
     <p class="section-lede">
       Each tile is one entry point. Talk to Claude naturally or call the slash command directly.
       <code class="inline">/agy-bridge:models</code> and <code class="inline">/agy-bridge:help</code> list the live model catalogue and every command.
@@ -554,7 +554,7 @@
       <div class="tile">
         <span class="tile-cmd">/agy-bridge:setup</span>
         <h3 class="tile-title">Install and auth check</h3>
-        <p class="tile-desc">Verify <code class="inline">agy</code> is on the box and signed in. Offers to install it on first run.</p>
+        <p class="tile-desc">Verify <code class="inline">agy</code> is on the box and signed in. Links to Google's install guide if it is missing.</p>
       </div>
       <div class="tile">
         <span class="tile-cmd">/agy-bridge:ask</span>
@@ -570,11 +570,6 @@
         <span class="tile-cmd">/agy-bridge:research</span>
         <h3 class="tile-title">Deep research</h3>
         <p class="tile-desc">Wraps your topic in a structured research brief (background, findings, caveats, sources) and lets <code class="inline">agy</code> investigate.</p>
-      </div>
-      <div class="tile">
-        <span class="tile-cmd">/agy-bridge:image</span>
-        <h3 class="tile-title">Generate images</h3>
-        <p class="tile-desc">Native image generation via <code class="inline">agy</code>'s built-in Imagen tool. Optional <code class="inline">--name</code> and <code class="inline">--output</code> to drop the file next to your project.</p>
       </div>
       <div class="tile">
         <span class="tile-cmd">/agy-bridge:review</span>

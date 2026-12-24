@@ -11,10 +11,22 @@ instead of your Claude subscription.
 This plugin works in **Claude Code only**. It runs a Bash wrapper and the
 `agy` CLI on your machine, so it does nothing in claude.ai chat or Cowork.
 
+## Install
+
+```text
+/plugin install agy-bridge --marketplace jimmino/antigravity-plugin-cc
+```
+
+That one line needs Claude Code 2.1.275 or later. On older versions, run
+`/plugin marketplace add jimmino/antigravity-plugin-cc` and then
+`/plugin install agy-bridge@antigravity-cc`. Run `/reload-plugins`, then
+`/agy-bridge:setup` to check that everything is ready.
+
 ## Requirements
 
 - The Antigravity CLI (`agy`), installed and signed in. `/agy-bridge:setup` checks
-  both and can install `agy` for you.
+  both. The plugin does not install `agy`; follow
+  [Google's install guide](https://antigravity.google/docs/install/?tab=cli).
 - A Google account that `agy` accepts (free, Google AI Plus, Pro or Ultra,
   Code Assist, or an enterprise GCP project). Free and AI Plus offer
   Gemini 4 Hydrogen and, as Google rolls it out, Gemini Helium, its
@@ -33,13 +45,42 @@ This plugin works in **Claude Code only**. It runs a Bash wrapper and the
 - `/agy-bridge:review [focus]` — a read-only review of your current `git diff`.
 - `/agy-bridge:second-opinion <question>` — an answer from a Claude that has not seen
   your conversation, through a fresh `claude -p` or through `agy`.
-- `/agy-bridge:image <description>` — generate an image with `agy`.
 - `/agy-bridge:profile`, `/agy-bridge:stats`, `/agy-bridge:help` — choose the default models, see
   runs and tokens per plan and the Google plan quota left, list every command.
 - `/agy-bridge:bridge` — let `agy` hand tasks back to Claude Code.
 
 The plugin also has two subagents, `agy-bridge:runner` and `agy-bridge:offload`, and the
 `agy-bridge:offloading` skill that tells Claude when an offload is worth it.
+
+## Examples
+
+**Map a large codebase without reading it into your context.** `agy` reads the
+files and returns a short answer with `path:line` citations.
+
+```text
+/agy-bridge:offload --dir ./src Where is authentication handled? List each entry point.
+```
+
+**Review your uncommitted changes.** `agy` reviews the current `git diff`
+read-only, then Claude checks each finding against the code.
+
+```text
+/agy-bridge:review look for missing error handling and race conditions
+```
+
+**Get an independent second opinion.** A Claude that has not seen your
+conversation answers, read-only.
+
+```text
+/agy-bridge:second-opinion Is the cache invalidation in this repository safe under concurrent writes?
+```
+
+**See what the runs cost.** Runs and tokens per plan for the last week, and
+the Google plan quota left.
+
+```text
+/agy-bridge:stats --days 7
+```
 
 ## What the plugin runs, sends and writes
 
@@ -55,9 +96,8 @@ of its own.
 Google's terms. Prompts for a headless `claude` run go to Anthropic under your
 Claude account. The plugin sends nothing anywhere else.
 
-**Install step.** If `agy` is missing, `/agy-bridge:setup` asks before it runs
-Google's installer: `curl -fsSL https://antigravity.google/cli/install.sh | bash`.
-No other command downloads anything.
+**No downloads.** The plugin downloads and installs nothing. If `agy` is
+missing, `/agy-bridge:setup` links to Google's install guide.
 
 **Read-only by default.** `/agy-bridge:offload`, `/agy-bridge:fanout` and `/agy-bridge:review` run
 `agy --mode plan` with deny rules for that run only (passed with
@@ -88,7 +128,30 @@ whether `agy` is signed in. `agy` itself reads the key.
   writes, and a write run refuses to start on a Claude Code build without
   `--restricted`.
 - Temporary folders under `$TMPDIR` for offload context, removed when the run
-  ends. `/agy-bridge:image` saves the image where you ask.
+  ends.
+
+## Troubleshooting
+
+Start with `/agy-bridge:setup`. It reports what is missing.
+
+- **`agy is not installed`** — install it with
+  [Google's guide](https://antigravity.google/docs/install/?tab=cli),
+  then open a new terminal so `agy` is on `PATH`.
+- **`agy is not authenticated`** — run `agy login` in your terminal, or
+  `agy login --no-browser` over SSH.
+- **Offload, fanout or review refuses to run** — your `agy` is too old to be
+  held read-only. Run `agy update`.
+- **A model is not found** — run `/agy-bridge:models --refresh` to see what
+  your Google plan offers now.
+- **A run fails on quota** — `/agy-bridge:stats` shows what is left and when
+  it resets.
+
+## Support
+
+Report bugs and ask questions in
+[GitHub Issues](https://github.com/jimmino/antigravity-plugin-cc/issues).
+Leave out prompts, keys and private code. Report a security problem
+[privately](https://github.com/jimmino/antigravity-plugin-cc/security/advisories/new).
 
 ## More
 

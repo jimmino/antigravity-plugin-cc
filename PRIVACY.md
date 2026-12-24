@@ -2,7 +2,7 @@
 
 This policy covers the `agy-bridge` plugin for Claude Code, published from
 [jimmino/antigravity-plugin-cc](https://github.com/jimmino/antigravity-plugin-cc).
-Last updated: 2026-10-07.
+Last updated: 2026-12-24.
 
 ## What the plugin collects
 
@@ -49,6 +49,13 @@ in.
 ## Children
 
 The plugin is not intended for people under 18.
+
+## Contact
+
+Ask privacy questions in
+[GitHub Issues](https://github.com/jimmino/antigravity-plugin-cc/issues), or
+[privately](https://github.com/jimmino/antigravity-plugin-cc/security/advisories/new)
+if they involve a security problem.
 
 ## Changes
 

@@ -1,6 +1,6 @@
 ---
-description: Verify the Antigravity CLI (`agy`) is installed and authenticated; offer to install it if missing
-allowed-tools: ['Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" check)', 'Bash("${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" check)', AskUserQuestion]
+description: Verify the Antigravity CLI (`agy`) is installed and authenticated; point to Google's install guide if missing
+allowed-tools: ['Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" check)', 'Bash("${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" check)']
 ---
 
 Run:
@@ -11,18 +11,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh" check
 
 Then interpret the JSON output:
 
-- If `installed: false`, use `AskUserQuestion` once to offer installation.
-  Options:
-  - `Install agy now (Recommended)` — run the official installer:
-    ```bash
-    curl -fsSL https://antigravity.google/cli/install.sh | bash
-    ```
-    This command is deliberately not pre-approved, so the user also sees
-    Claude Code's own permission prompt before a remote script runs.
-    Then re-run the check.
-  - `Skip for now` — explain that `/agy-bridge:ask`, `/agy-bridge:offload`, `/agy-bridge:fanout`,
-    `/agy-bridge:delegate`, `/agy-bridge:research`, `/agy-bridge:review`, `/agy-bridge:image` and
-    `/agy-bridge:models` will all fail until `agy` is installed.
+- If `installed: false`, tell the user that this plugin does not install `agy`
+  and give them Google's install guide: https://antigravity.google/docs/install/?tab=cli
+  Do not download or run an installer yourself. Ask them to run
+  `/agy-bridge:setup` again once `agy` is installed. Until then every command
+  that calls `agy` fails; `/agy-bridge:help` still works.
 
 - If `installed: true` but `auth: missing`, tell the user to either:
   - run `!agy login` to sign in (`!agy login --no-browser` over SSH, which

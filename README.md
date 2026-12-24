@@ -19,8 +19,8 @@ sharing the same usage ledger and `.env*` secret exclusions.
 
 ## What you get
 
-- **`/agy-bridge:setup`** — verify `agy` is installed and authenticated; can install
-  it for you if it is missing.
+- **`/agy-bridge:setup`** — verify `agy` is installed and authenticated; links
+  to Google's install guide if it is missing.
 - **`/agy-bridge:models [--refresh]`** — list the models your `agy` build actually
   offers right now, plus the alias mapping.
 - **`/agy-bridge:ask [--model <m>] [--effort <e>] <prompt>`** — one-shot prompt
@@ -30,9 +30,6 @@ sharing the same usage ledger and `.env*` secret exclusions.
 - **`/agy-bridge:research [--background] [--model <m>] [--effort <e>] <topic>`** —
   delegate a deep-research investigation; wraps the topic in a structured
   prompt.
-- **`/agy-bridge:image <description>`** — generate an image with `agy`'s built-in
-  `generate_image` tool (Imagen under the hood). Optional `--name` and
-  `--output`.
 - **`/agy-bridge:review [--model <m>] [focus]`** — ask Antigravity to review your
   current `git diff`, read-only, with the diff piped in as a context file.
 - **`/agy-bridge:offload [--model <m>] [--dir <p>] [--add-dir <p>] <question>`** — a
@@ -68,8 +65,8 @@ sharing the same usage ledger and `.env*` secret exclusions.
 
 - **Claude Code** with plugin-marketplace support
   (`/plugin marketplace add …`).
-- **Antigravity CLI (`agy`)** installed locally. `/agy-bridge:setup` can install it
-  on first run. The Antigravity App, the IDE extensions and Antigravity in
+- **Antigravity CLI (`agy`)** installed locally, with
+  [Google's install guide](https://antigravity.google/docs/install/?tab=cli). The Antigravity App, the IDE extensions and Antigravity in
   the Gemini app do not replace it; see the
   [FAQ](#does-the-plugin-use-the-antigravity-app-or-antigravity-in-the-gemini-app).
 - **Auth** for `agy`: either OAuth cached in the system keyring or
@@ -101,12 +98,9 @@ Then verify everything is wired up:
 /agy-bridge:setup
 ```
 
-If `agy` is missing, `/agy-bridge:setup` offers to install it via the official
-installer:
-
-```bash
-curl -fsSL https://antigravity.google/cli/install.sh | bash
-```
+If `agy` is missing, install it with
+[Google's install guide](https://antigravity.google/docs/install/?tab=cli) and run
+`/agy-bridge:setup` again. The plugin does not download or install it for you.
 
 If `agy` is installed but not logged in, run `agy login` in your terminal
 (`agy login --no-browser` over SSH; on builds older than 1.5.28, run `agy` once
@@ -533,18 +527,6 @@ The command wraps your topic in a research-oriented preamble (background,
 key findings, caveats, sources) and hands it to `agy` in one wrapper call. Long
 investigations work well in `--background`.
 
-### Generate an image
-
-```text
-/agy-bridge:image a minimalist dark-mode login mockup, blue accent color
-/agy-bridge:image --name hero --output ./assets/hero.png isometric illustration of a developer at a desk
-```
-
-Triggers `agy`'s built-in `generate_image` tool. The image is written to
-the Antigravity artifacts dir (e.g.
-`~/.gemini/antigravity-cli/brain/<uuid>/<name>.png`). Pass `--output` if
-you want the wrapper to copy it next to your project.
-
 ## How it works
 
 Under the hood, the plugin is a thin wrapper around your local `agy` install:
@@ -670,7 +652,7 @@ bash tests/run-tests.sh future       # only tests matching "future"
 The suite covers catalogue discovery and caching, alias resolution (including
 against a *hypothetical future catalogue*, to prove new model generations need
 no code change), user-defined aliases, the legacy settings-patching fallback,
-argument-injection safety, the image-path hardening, and both directions of
+argument-injection safety, and both directions of
 the Claude Code bridge: the flags each mode hands `claude`, and how the
 launcher finds the installed plugin.
 
@@ -745,6 +727,13 @@ They did, up to 0.8.0. A subagent that only forwards one wrapper call spends
 Claude tokens for nothing, and a Bash call with `run_in_background` reports
 back when it finishes just as well. The `agy-bridge:runner` and `agy-bridge:offload`
 subagents remain for Claude to pick on its own, and they run on Haiku.
+
+## Support
+
+Report bugs and ask questions in
+[GitHub Issues](https://github.com/jimmino/antigravity-plugin-cc/issues).
+Report a security problem
+[privately](https://github.com/jimmino/antigravity-plugin-cc/security/advisories/new).
 
 ## Inspiration
 
