@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # agy-run.sh — Claude Code wrapper around Google Antigravity CLI (`agy`).
-# Subcommands: check | models | ask | offload | fanout | review | image |
+# Subcommands: check | models | ask | offload | fanout | review |
 # second-opinion | ask-claude | bridge | profile | stats | help.
 #
 # Model selection is *discovered*, never hardcoded: `agy models` is the source
@@ -919,7 +919,7 @@ cmd_check() {
 { "installed": false, "path": "", "version": "", "auth": "unknown",
   "nativeModelFlag": false, "modelsSubcommand": false,
   "planMode": false, "denyRules": false, "jsonOutput": false, "offload": false,
-  "error": "agy binary not found; install with: curl -fsSL https://antigravity.google/cli/install.sh | bash" }
+  "error": "agy binary not found; install guide: https://antigravity.google/docs/install/?tab=cli" }
 JSON
     return 0
   fi
@@ -974,7 +974,7 @@ cmd_models() {
 require_ready() {
   if ! path="$(find_agy)"; then
     echo "error: agy is not installed." >&2
-    echo "       install: curl -fsSL https://antigravity.google/cli/install.sh | bash" >&2
+    echo "       install guide: https://antigravity.google/docs/install/?tab=cli" >&2
     exit 127
   fi
   # The folder check, not auth_status_live: this runs before every call, and
@@ -1378,110 +1378,6 @@ Cite the line in the changed file where the problem is — never an import, neve
 At most 20 findings, most serious first. If the change looks correct, say so in one line."
 
   cmd_offload ${fwd[@]+"${fwd[@]}"} --for review --dir "$repo_dir" --label review --stdin "$task" < <(printf '%s\n' "$diff")
-}
-
-cmd_image() {
-  local description="" name="" output=""
-  local positional=()
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --name)
-        if [ $# -ge 2 ]; then
-          name="$2"; shift 2
-        else
-          echo "error: --name requires a value (e.g. --name coffee_cup)" >&2
-          exit 64
-        fi ;;
-      --name=*)
-        name="${1#--name=}"
-        if [ -z "$name" ]; then
-          echo "error: --name= requires a non-empty value" >&2
-          exit 64
-        fi
-        shift ;;
-      --output)
-        if [ $# -ge 2 ]; then
-          output="$2"; shift 2
-        else
-          echo "error: --output requires a path (e.g. --output /tmp/out.png)" >&2
-          exit 64
-        fi ;;
-      --output=*)
-        output="${1#--output=}"
-        if [ -z "$output" ]; then
-          echo "error: --output= requires a non-empty path" >&2
-          exit 64
-        fi
-        shift ;;
-      --)        shift; positional+=("$@"); break ;;
-      *)         positional+=("$1"); shift ;;
-    esac
-  done
-  description="${positional[*]+${positional[*]}}"
-  if [ -z "$description" ]; then
-    echo "error: image requires a description" >&2
-    exit 64
-  fi
-  local agy_path
-  agy_path="$(require_ready)"
-
-  local name_clause=""
-  if [ -n "$name" ]; then
-    name_clause=" Save the image with name \"${name}\"."
-  fi
-  local prompt
-  prompt="Use your built-in generate_image tool to create the following image. Description: ${description}.${name_clause}
-
-After the tool returns, you MUST end your reply with a single line in this exact format (no quotes, no markdown, nothing after it):
-IMAGE_PATH: <absolute filesystem path to the saved image>
-
-The IMAGE_PATH line is required — the calling wrapper parses it to locate the file."
-
-  local response rc
-  response="$("$agy_path" -p "$prompt" 2>&1)" || rc=$?
-  rc="${rc:-0}"
-  printf '%s\n' "$response"
-
-  local src
-  src="$(printf '%s' "$response" \
-    | sed -n 's/^[[:space:]]*IMAGE_PATH:[[:space:]]*//p' \
-    | tail -n1 || true)"
-
-  # The path comes from model output, so only ever act on an image file —
-  # never copy an arbitrary path the model happened to print. A `case` rather
-  # than a pipe to `grep -q`, which can report failure via SIGPIPE under
-  # `set -o pipefail` and reject a perfectly good path.
-  if [ -n "$src" ]; then
-    case "$(_lower "$src")" in
-      *.png|*.jpg|*.jpeg|*.webp) : ;;
-      *)
-        echo "[wrapper] warning: ignoring IMAGE_PATH '$src' — not an image file." >&2
-        src="" ;;
-    esac
-  fi
-
-  # Fallback when the model skips the marker line. The `|| true` guards matter:
-  # a no-match grep would otherwise fail the assignment under `set -o pipefail`
-  # and abort before the warning below could print.
-  if [ -z "$src" ] || [ ! -f "$src" ]; then
-    src="$(printf '%s' "$response" \
-      | grep -oE '/[^[:space:]]+\.(png|jpg|jpeg|webp)' \
-      | head -n1 || true)"
-  fi
-
-  if [ -n "$src" ] && [ -f "$src" ]; then
-    echo
-    echo "[wrapper] generated: $src"
-    if [ -n "$output" ]; then
-      cp "$src" "$output"
-      echo "[wrapper] copied to: $output"
-    fi
-  else
-    echo
-    echo "[wrapper] warning: agy did not include an IMAGE_PATH line and no image path was found in its reply." >&2
-    echo "[wrapper]          if --output was requested, the copy was skipped." >&2
-  fi
-  return "$rc"
 }
 
 # ================================================================ ledger ====
@@ -3365,8 +3261,6 @@ Slash commands
                                         Deep-research investigation via agy-bridge:runner.
   /agy-bridge:review [--model M] [--effort E] [focus] [-- paths...]
                                         Review the working diff (runs through offload).
-  /agy-bridge:image [--name S] [--output P] <description>
-                                        Generate an image via agy's built-in tool.
   /agy-bridge:help                             This help.
 
 Model selection (--model / --effort)
@@ -3480,7 +3374,6 @@ main() {
     profile) shift;     cmd_profile "$@" ;;
     stats)   shift;     cmd_stats "$@" ;;
     review)  shift;     cmd_review "$@" ;;
-    image)   shift;     cmd_image "$@" ;;
     help|-h|--help|"")  cmd_help ;;
     *)                  echo "error: unknown subcommand '$1'" >&2; cmd_help >&2; exit 64 ;;
   esac

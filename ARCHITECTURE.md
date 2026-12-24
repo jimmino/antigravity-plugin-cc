@@ -9,7 +9,7 @@ see the [README](README.md); for what the listing shows, see
 
 - `commands/` — slash commands: `/agy-bridge:setup`, `/agy-bridge:models`, `/agy-bridge:ask`,
   `/agy-bridge:offload`, `/agy-bridge:fanout`, `/agy-bridge:second-opinion`, `/agy-bridge:bridge`,
-  `/agy-bridge:delegate`, `/agy-bridge:research`, `/agy-bridge:review`, `/agy-bridge:image`, `/agy-bridge:profile`,
+  `/agy-bridge:delegate`, `/agy-bridge:research`, `/agy-bridge:review`, `/agy-bridge:profile`,
   `/agy-bridge:stats`, `/agy-bridge:help`.
 - `agents/runner.md` — the `agy-bridge:runner` subagent (thin forwarder around the
   Antigravity CLI). It and `agy-bridge:offload` run on Haiku.
@@ -22,7 +22,7 @@ see the [README](README.md); for what the listing shows, see
 - `scripts/agy-run.sh` — bash wrapper that locates `agy`, checks auth,
   resolves model aliases against the live catalogue, and runs `agy`. Its
   subcommands are `check`, `models`, `ask`, `offload`, `fanout`, `review`,
-  `second-opinion`, `ask-claude`, `bridge`, `profile`, `stats`, `image` and
+  `second-opinion`, `ask-claude`, `bridge`, `profile`, `stats` and
   `help`.
 - `scripts/bridge/` — what `/agy-bridge:bridge install` copies into `agy`'s
   customization folder: the `ask-claude` launcher that `agy` calls, its

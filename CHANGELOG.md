@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-24
+
+Prepares the plugin for Anthropic's plugin directory.
+
+### Removed
+- **Breaking:** `/agy-bridge:image` and the wrapper's `image` subcommand. The
+  directory does not list plugins that generate images with AI models. `agy`
+  itself still has its image tool; run it in a terminal.
+- `/agy-bridge:setup` no longer runs Google's `curl | bash` installer. It and
+  the wrapper's "not installed" errors link to
+  [Google's install guide](https://antigravity.google/docs/install/?tab=cli).
+
+### Added
+- The plugin README has an install line, four examples, a troubleshooting
+  section and a support section. GitHub Issues are now open for support, and
+  the privacy policy names a contact.
+- Two hermetic tests that keep the image subcommand and piped installers out
+  of the plugin.
+
+### Fixed
+- `/cc-stats` reads the quota data `agy usage --json` really returns, with a
+  timeout and a clear message when the output is not usable.
+- Help text and command docs that still named Flash and Pro as the tiers now
+  name Helium.
+
 ## [0.15.0] - 2026-12-19
 
 Google announced Gemini Helium on 2026-12-18 as the faster, more efficient

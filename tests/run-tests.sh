@@ -1131,37 +1131,20 @@ t_review_accepts_model_flag() {
   argv_has "gemini-3.1-pro-high" || fail_msg "review should honour --model"
 }
 
-# --------------------------------------------------------- image hardening --
-t_image_rejects_non_image_path_from_model() {
-  printf 'secret\n' > "$SANDBOX/secret.txt"
-  FAKE_AGY_STDOUT="done
-IMAGE_PATH: $SANDBOX/secret.txt"
-  export FAKE_AGY_STDOUT
-  run_wrapper image --output "$SANDBOX/out.png" "a cat"
-  if [ -f "$SANDBOX/out.png" ]; then fail_msg "a non-image IMAGE_PATH must never be copied"; fi
-  assert_contains "$ERR" "not an image file" "the rejection is explained"
+# ------------------------------------------------------ directory listing --
+# Anthropic's plugin directory does not list AI image generation, and it asks
+# plugins not to download code. Both were removed in 0.16.0; keep them out.
+t_image_subcommand_is_gone() {
+  run_wrapper image "a cat"
+  assert_eq 64 "$RC" "image is an unknown subcommand"
+  assert_contains "$ERR" "unknown subcommand 'image'" "and the error says so"
 }
 
-t_image_copies_real_image() {
-  printf 'PNGDATA' > "$SANDBOX/pic.png"
-  FAKE_AGY_STDOUT="done
-IMAGE_PATH: $SANDBOX/pic.png"
-  export FAKE_AGY_STDOUT
-  run_wrapper image --output "$SANDBOX/out.png" "a cat"
-  [ -f "$SANDBOX/out.png" ] || fail_msg "a genuine image path should be copied"
-  assert_contains "$OUT" "copied to" "the copy is reported"
-}
-
-t_image_requires_description() {
-  run_wrapper image
-  assert_eq 64 "$RC" "image with no description is a usage error"
-}
-
-t_image_warns_when_no_path_found() {
-  export FAKE_AGY_STDOUT="I could not make that image."
-  run_wrapper image --output "$SANDBOX/out.png" "a cat"
-  assert_contains "$ERR" "no image path was found" "the miss is reported"
-  if [ -f "$SANDBOX/out.png" ]; then fail_msg "nothing should be copied when no path was found"; fi
+t_plugin_carries_no_piped_installer() {
+  local hits
+  hits="$(grep -rnE '(curl|wget)[^|]*[|][[:space:]]*(ba)?sh' "$(dirname "$WRAPPER")/.." \
+    --include='*.md' --include='*.sh' --include='*.in' --exclude-dir=evals || true)"
+  assert_eq "" "$hits" "no file in the plugin pipes a download into a shell"
 }
 
 # --------------------------------------------------------------- security --
@@ -3045,11 +3028,9 @@ it "review: diff goes in as context, not argv"           t_review_sends_the_diff
 it "review: omits .env, keeps .env.example"             t_review_omits_dotenv_but_keeps_the_example
 it "review: names untracked files"                      t_review_names_untracked_files
 
-printf '\n%s\n' "image"
-it "image: rejects a non-image IMAGE_PATH"              t_image_rejects_non_image_path_from_model
-it "image: copies a genuine image"                      t_image_copies_real_image
-it "image: requires a description"                      t_image_requires_description
-it "image: warns when no path is found"                 t_image_warns_when_no_path_found
+printf '\n%s\n' "directory listing"
+it "directory: the image subcommand is gone"            t_image_subcommand_is_gone
+it "directory: no curl-to-shell installer"              t_plugin_carries_no_piped_installer
 
 printf '\n%s\n' "offload"
 it "offload: runs agy read-only in plan mode"              t_offload_runs_read_only
